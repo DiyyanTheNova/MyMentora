@@ -1,0 +1,18 @@
+# ---- Path: /render.yaml ----
+services:
+  - type: web
+    name: mymentora-api
+    runtime: node
+    plan: free
+    buildCommand: pnpm install --frozen-lockfile && pnpm --filter @tutor/api... build
+    startCommand: pnpm --filter @tutor/api start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "true"
+      - key: WEB_ORIGIN
+        value: https://lovely-fenglisu-63cd71.netlify.app

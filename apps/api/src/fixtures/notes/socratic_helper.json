@@ -1,0 +1,25 @@
+{
+  "core_objective": "Solve a one-step linear equation x + 5 = 12 by applying the inverse operation to isolate x.",
+  "board_summary": "Slide 1 frames x + 5 = 12 as a balance problem and asks the student what inverse operation isolates x. Slide 2 guides through subtracting 5 from both sides.",
+  "worked_solution": {
+    "steps": [
+      { "n": 1, "explanation": "Observe that 5 is added to x on the left-hand side.", "result": "x + 5 = 12" },
+      { "n": 2, "explanation": "Subtract 5 from both sides to maintain equality: x + 5 - 5 = 12 - 5.", "result": "x = 7" }
+    ],
+    "final_answer": "x = 7",
+    "verification": {
+      "method": "back_substitution",
+      "passed": true,
+      "notes": "Substituting x = 7 gives 7 + 5 = 12."
+    }
+  },
+  "likely_misconceptions": [
+    {
+      "misconception": "Adding 5 to both sides instead of subtracting, yielding x = 17.",
+      "why_it_happens": "Copying the + sign instead of applying the inverse operation.",
+      "correction": "Undo +5 with -5 on both sides of the equals sign."
+    }
+  ],
+  "exam_traps": [],
+  "source_pages_used": []
+}

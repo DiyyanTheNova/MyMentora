@@ -1,0 +1,26 @@
+{
+  "core_objective": "Understand fraction addition with unlike denominators by finding a common denominator and simplifying the result.",
+  "board_summary": "Slide 1 introduces adding 1/2 and 1/4 visually. Slide 2 converts 1/2 into equivalent fourths (2/4) using a fraction bar model and adds numerators to get 3/4.",
+  "worked_solution": {
+    "steps": [
+      { "n": 1, "explanation": "Identify the unlike denominators 2 and 4; LCD is 4.", "result": "LCD = 4" },
+      { "n": 2, "explanation": "Convert 1/2 to an equivalent fraction with denominator 4: (1*2)/(2*2) = 2/4.", "result": "2/4" },
+      { "n": 3, "explanation": "Add the numerators over the common denominator: 2/4 + 1/4 = 3/4.", "result": "3/4" }
+    ],
+    "final_answer": "3/4",
+    "verification": {
+      "method": "back_substitution",
+      "passed": true,
+      "notes": "0.5 + 0.25 = 0.75 = 3/4 verified."
+    }
+  },
+  "likely_misconceptions": [
+    {
+      "misconception": "Adding numerators and denominators directly (1+1)/(2+4) = 2/6.",
+      "why_it_happens": "Treating fraction addition like multiplication.",
+      "correction": "Pieces must be the same size (common denominator) before counting total pieces."
+    }
+  ],
+  "exam_traps": [],
+  "source_pages_used": []
+}

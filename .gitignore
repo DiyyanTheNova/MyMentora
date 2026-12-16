@@ -1,0 +1,26 @@
+# ---- Path: /.gitignore ----
+# secrets
+.env
+.env.local
+.env*.local
+!.env.example
+
+# deps / build
+node_modules
+.next
+dist
+coverage
+*.tsbuildinfo
+.turbo
+.vercel
+.netlify
+
+# os / editor
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+
+# Stitch UI raw exports (reference only)
+_stitch-ui/

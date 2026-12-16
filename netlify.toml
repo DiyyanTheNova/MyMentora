@@ -1,0 +1,7 @@
+# ---- Path: /netlify.toml ----
+[build]
+  command = "pnpm --filter @tutor/web... build"
+  publish = "apps/web/.next"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

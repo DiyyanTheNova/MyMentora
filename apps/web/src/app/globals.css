@@ -1,0 +1,169 @@
+/* ---- Path: apps/web/src/app/globals.css ---- */
+@import "tailwindcss";
+
+/* D28: tokens live here and must equal TOKENS in @tutor/shared (reserved CTA colour is deliberately absent: CI grep). */
+@theme {
+  --color-paper: #faf7f2;
+  --color-dot-grid: #e2ddd2;
+  --color-card: #ffffff;
+  --color-border: #e8e2d8;
+  --color-ink: #141722;
+  --color-ink-muted: #646a78;
+  --color-coral: #d9534f;
+  --color-emerald: #1e8e5a;
+  --color-marker: #fde047;
+
+  --font-display: "Playfair Display", Georgia, "Times New Roman", serif;
+  --font-hand: "Kalam", "Hind Siliguri", "Comic Sans MS", cursive;
+  --font-sans: "Figtree", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+}
+
+:root {
+  --dot-spacing: 22px;
+}
+
+html {
+  background-color: var(--color-paper);
+  -webkit-text-size-adjust: 100%;
+}
+
+html[lang="bn"] {
+  font-family: "Hind Siliguri", var(--font-sans);
+}
+
+body {
+  min-height: 100dvh;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  background-color: var(--color-paper);
+  background-image: radial-gradient(var(--color-dot-grid) 1.25px, transparent 1.25px);
+  background-size: var(--dot-spacing) var(--dot-spacing);
+}
+
+/* Same paper, for sub-surfaces such as the sketch pad. */
+.dot-grid {
+  background-color: var(--color-paper);
+  background-image: radial-gradient(var(--color-dot-grid) 1.25px, transparent 1.25px);
+  background-size: var(--dot-spacing) var(--dot-spacing);
+}
+
+/* Ruled notebook paper pattern for the marketing landing page. */
+.notebook-ruled {
+  background-color: var(--color-card);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0px,
+    transparent 47px,
+    rgba(197, 213, 245, 0.55) 47px,
+    rgba(197, 213, 245, 0.55) 48px
+  );
+}
+
+@keyframes levitate-slow {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0);
+  }
+  50% {
+    transform: translate3d(0, -6px, 0);
+  }
+}
+
+@keyframes levitate-slow-alt {
+  0%,
+  100% {
+    transform: translate3d(0, -3px, 0);
+  }
+  50% {
+    transform: translate3d(0, 4px, 0);
+  }
+}
+
+@keyframes ripple-pulse {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.06);
+    opacity: 0.14;
+  }
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+.gpu-levitate {
+  will-change: transform;
+  animation: levitate-slow 4.5s ease-in-out infinite;
+}
+
+.gpu-levitate-alt {
+  will-change: transform;
+  animation: levitate-slow-alt 5.2s ease-in-out infinite;
+}
+
+.ripple-ring {
+  will-change: transform, opacity;
+  animation: ripple-pulse 5.5s cubic-bezier(0.2, 0, 0.2, 1) infinite;
+}
+
+/* Marker-yellow swipe behind a word. */
+.marker-swipe {
+  background-image: linear-gradient(
+    transparent 56%,
+    var(--color-marker) 56%,
+    var(--color-marker) 90%,
+    transparent 90%
+  );
+  padding-inline: 0.12em;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: var(--color-marker);
+  color: var(--color-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .infinite-board-viewport {
+    overflow: visible !important;
+    height: auto !important;
+    background: #ffffff !important;
+  }
+  .infinite-board-transform {
+    transform: none !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 24px !important;
+    width: 100% !important;
+  }
+  .board-frame-card {
+    position: static !important;
+    width: 100% !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+    box-shadow: none !important;
+  }
+}

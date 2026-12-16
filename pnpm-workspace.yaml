@@ -1,0 +1,9 @@
+# ---- Path: /pnpm-workspace.yaml ----
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  esbuild: true
+  sharp: true
+  onnxruntime-node: false
+  protobufjs: false

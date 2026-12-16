@@ -1,0 +1,30 @@
+{
+  "core_objective": "Compute the area of a right triangle using 1/2 * base * height while avoiding the classic missing-half trap.",
+  "board_summary": "Slide 1 draws right triangle ABC with base 6 and height 4, highlights the missing-1/2 exam trap, computes area = 12, and ends with a 2-question diagnostic quiz.",
+  "worked_solution": {
+    "steps": [
+      { "n": 1, "explanation": "Identify perpendicular base b = 6 and height h = 4.", "result": "b = 6, h = 4" },
+      { "n": 2, "explanation": "Apply A = (1/2) * b * h = 0.5 * 6 * 4.", "result": "12" }
+    ],
+    "final_answer": "12",
+    "verification": {
+      "method": "dimensional_check",
+      "passed": true,
+      "notes": "Half of the 6 x 4 = 24 bounding rectangle is 12 square units."
+    }
+  },
+  "likely_misconceptions": [
+    {
+      "misconception": "Computing base * height = 24 without dividing by 2.",
+      "why_it_happens": "Using the rectangle area formula.",
+      "correction": "A triangle is half of its enclosing rectangle: always multiply by 1/2."
+    }
+  ],
+  "exam_traps": [
+    {
+      "trap": "Forgetting the 1/2 factor or multiplying by the hypotenuse instead of the perpendicular height.",
+      "how_to_avoid": "Locate the right-angle square mark first; multiply only the two perpendicular legs and divide by 2."
+    }
+  ],
+  "source_pages_used": []
+}
