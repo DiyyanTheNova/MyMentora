@@ -1,0 +1,8 @@
+project_id = "bmnioraettnxztctbiva"
+
+[auth]
+enabled = true
+site_url = "https://lovely-fenglisu-63cd71.netlify.app"
+additional_redirect_urls = ["https://lovely-fenglisu-63cd71.netlify.app/**"]
+enable_anonymous_sign_ins = true
+enable_manual_linking = true

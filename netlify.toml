@@ -1,5 +1,6 @@
 # ---- Path: /netlify.toml ----
 [build]
+  package = "apps/web"
   command = "pnpm --filter @tutor/web... build"
   publish = "apps/web/.next"
 
