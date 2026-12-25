@@ -3,7 +3,7 @@ import type { ChainEntry, ProviderName } from "./provider";
 
 export type { ChainEntry, ProviderName };
 
-const VALID_PROVIDERS = new Set<ProviderName>(["gemini", "groq", "openai", "cloudflare", "muxai"]);
+const VALID_PROVIDERS = new Set<ProviderName>(["gemini", "groq", "openai", "cloudflare", "muxai", "makron"]);
 
 /**
  * Parses `"provider:model,provider:model,..."` (D17).

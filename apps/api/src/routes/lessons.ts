@@ -29,6 +29,7 @@ import {
   type SseEvent,
 } from "@tutor/shared";
 import { isAppError } from "../lib/errors";
+import { sha256Hex } from "../lib/hash";
 import type { Logger } from "../lib/logger";
 import type { Env } from "../config/env";
 import { getGoldenLessonBundle, getGoldenLessonProtocol } from "../fixtures";
@@ -37,6 +38,7 @@ import { runPass2ExtendSlides } from "../services/ai/pass2-stepper";
 import { chunkPages } from "../services/ingest/chunker";
 import { storeChunks } from "../services/ingest/embed";
 import { maxPagesFor, validatePdf } from "../services/ingest/pdf-validate";
+import { sanitizeText } from "../services/ingest/sanitize";
 import {
   detectStudyFileKind,
   extractStudyFileText,
@@ -108,6 +110,7 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
   r.post(
     "/v1/lessons",
     {
+      bodyLimit: 512 * 1024,
       config: { rateLimit: { max: 5, timeWindow: "1 minute" } },
       schema: {
         response: {
@@ -185,8 +188,13 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
       // Drop raw BYOK key reference immediately from rawFields.
       delete rawFields.byokApiKey;
       const effectivePrompt =
-        fields.prompt?.trim() || (uploadedBuffer !== null ? defaultPromptForFile(fields.language) : undefined);
-      const initialTitle = deriveInitialTitle(fields.prompt, uploadedFilename, fields.mode);
+        fields.prompt?.trim() ||
+        (uploadedBuffer !== null || fields.extracted_document ? defaultPromptForFile(fields.language) : undefined);
+      const initialTitle = deriveInitialTitle(
+        fields.prompt,
+        uploadedFilename ?? fields.extracted_document?.fileName,
+        fields.mode,
+      );
       const traceMeta = fields.target_slides ? { target_slides: fields.target_slides } : {};
 
       const serveDevFixture = async (
@@ -526,6 +534,76 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
             file_kind: fileKind,
             page_count: extracted.pageCount,
             bytes: rawBytesLen,
+          },
+        });
+      }
+
+      // Client-extracted study document (browser pdfjs-dist / TXT / DOCX / PPTX — zero Render Free PDF RAM usage).
+      if (uploadedBuffer === null && fields.extracted_document) {
+        const doc = fields.extracted_document;
+        let injectionSuspected = false;
+        const sanitizedChunks = doc.chunks.map((c) => {
+          const clean = sanitizeText(c.text, { maxChars: 4000 });
+          if (clean.injectionSuspected) injectionSuspected = true;
+          return {
+            page: c.page,
+            chunkIndex: c.index,
+            content: clean.text,
+            tokenCount: Math.max(1, Math.round(clean.text.length / 4)),
+            source: "text_layer" as const,
+            ocrConfidence: null,
+          };
+        }).filter((c) => c.content.length > 0);
+
+        const docHash = sha256Hex(`${doc.fileName}|${doc.pageCount}|${doc.text.slice(0, 5000)}`);
+        try {
+          await app.lessonStore.createLesson({
+            id: lessonId,
+            owner_id: owner.id,
+            mode: fields.mode,
+            language: fields.language,
+            title: initialTitle,
+            source_kind: "prompt",
+            user_prompt: effectivePrompt ?? null,
+            illustrations: fields.illustrations,
+            pdf_sha256: docHash,
+            pdf_page_count: doc.pageCount,
+            model_trace: {
+              ...traceMeta,
+              file_kind: "client_extracted",
+              injection_suspected: injectionSuspected,
+            },
+          });
+          if (sanitizedChunks.length > 0) {
+            await storeChunks(admin, {
+              lessonId,
+              ownerId: owner.id,
+              chunks: sanitizedChunks,
+              vectors: null,
+            });
+          }
+        } catch (clientDocErr) {
+          if (allowDevFixtureFallback) {
+            request.log.error(
+              { err: clientDocErr instanceof Error ? clientDocErr.message : clientDocErr, ownerId: owner.id },
+              "lessons.client_extracted_store_failed_dev_fallback",
+            );
+            return serveDevFixture(
+              { kind: "prompt", page_count: doc.pageCount, bytes: doc.text.length },
+              effectivePrompt ?? null,
+            );
+          }
+          throw clientDocErr;
+        }
+
+        return reply.code(201).send({
+          lesson_id: lessonId,
+          status: "queued" as const,
+          stream_path: `/v1/lessons/${lessonId}/stream`,
+          source: {
+            kind: "prompt" as const,
+            page_count: doc.pageCount,
+            bytes: doc.text.length,
           },
         });
       }

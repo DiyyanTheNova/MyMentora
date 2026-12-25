@@ -32,6 +32,7 @@ export interface IllustrateDeps {
     | "CF_API_TOKEN"
     | "CF_IMAGE_MODEL"
     | "ILLUSTRATIONS_ENABLED"
+    | "MAKRON_BASE_URL"
   >;
   admin?: SupabaseClient;
   fetchImpl?: typeof fetch;
@@ -96,17 +97,39 @@ async function runCloudflareModel(
   return Buffer.from(await res.arrayBuffer());
 }
 
+async function runMakronImage(
+  fetchImpl: typeof fetch,
+  baseUrl: string,
+  prompt: string,
+  signal?: AbortSignal,
+): Promise<Buffer> {
+  const res = await fetchImpl(`${baseUrl.replace(/\/+$/, "")}/api/image`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ prompt }),
+    ...(signal ? { signal } : {}),
+  });
+  if (!res.ok) throw new Error(`makron_image_http_${res.status}`);
+  const json = (await res.json()) as { dataUrl?: string };
+  const dataUrl = json.dataUrl;
+  if (!dataUrl || !dataUrl.startsWith("data:image/")) throw new Error("makron_image_empty");
+  const commaIdx = dataUrl.indexOf(",");
+  if (commaIdx < 0) throw new Error("makron_image_malformed");
+  return Buffer.from(dataUrl.slice(commaIdx + 1), "base64");
+}
+
 /**
  * Generates an educational illustration via Cloudflare Workers AI (configured primary -> optional fallback model),
- * converts it to WebP via sharp, and caches in Supabase Storage by prompt SHA-256 hash.
- * Degrades cleanly (returns null) when disabled or unconfigured.
+ * falling back to Makron Core `/api/image` when Cloudflare is unconfigured/blank.
+ * Converts to WebP via sharp and caches in Supabase Storage by prompt SHA-256 hash.
  */
 export async function generateIllustration(
   deps: IllustrateDeps,
   args: IllustrateArgs,
 ): Promise<IllustrateResult | null> {
   const cfg = resolveCfConfig(deps.env);
-  if (!cfg) return null;
+  const makronUrl = deps.env.ILLUSTRATIONS_ENABLED ? deps.env.MAKRON_BASE_URL : undefined;
+  if (!cfg && !makronUrl) return null;
 
   const width = args.width ?? 768;
   const height = args.height ?? 512;
@@ -122,39 +145,53 @@ export async function generateIllustration(
   }
 
   const fetchImpl = deps.fetchImpl ?? fetch;
-  let rawImage: Buffer;
-  let usedModel = cfg.primaryModel;
+  let rawImage: Buffer | null = null;
+  let usedModel = cfg?.primaryModel ?? "makron:flux";
 
-  try {
-    rawImage = await runCloudflareModel(
-      fetchImpl,
-      cfg.accountId,
-      cfg.apiToken,
-      cfg.primaryModel,
-      args.prompt,
-      width,
-      height,
-      args.signal,
-    );
-  } catch (err) {
-    if (args.signal?.aborted) throw err;
-    if (!cfg.fallbackModel || cfg.primaryModel === cfg.fallbackModel) return null;
-    usedModel = cfg.fallbackModel;
+  if (cfg) {
     try {
       rawImage = await runCloudflareModel(
         fetchImpl,
         cfg.accountId,
         cfg.apiToken,
-        cfg.fallbackModel,
+        cfg.primaryModel,
         args.prompt,
         width,
         height,
         args.signal,
       );
+    } catch (err) {
+      if (args.signal?.aborted) throw err;
+      if (cfg.fallbackModel && cfg.primaryModel !== cfg.fallbackModel) {
+        usedModel = cfg.fallbackModel;
+        try {
+          rawImage = await runCloudflareModel(
+            fetchImpl,
+            cfg.accountId,
+            cfg.apiToken,
+            cfg.fallbackModel,
+            args.prompt,
+            width,
+            height,
+            args.signal,
+          );
+        } catch {
+          rawImage = null;
+        }
+      }
+    }
+  }
+
+  if (!rawImage && makronUrl) {
+    usedModel = "makron:image";
+    try {
+      rawImage = await runMakronImage(fetchImpl, makronUrl, args.prompt, args.signal);
     } catch {
       return null;
     }
   }
+
+  if (!rawImage) return null;
 
   const webp = await sharp(rawImage, { limitInputPixels: 4_000_000 })
     .webp({ quality: 82 })

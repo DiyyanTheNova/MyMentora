@@ -46,6 +46,21 @@ const BoolField = z.union([z.boolean(), z.enum(["true", "false"]).transform((v) 
  *   - prompt only, OR
  *   - source_lesson_id only (mode switch: reuses PDF, chunks and teacher notes; reruns Pass 2 only).
  */
+export const ExtractedDocumentChunkSchema = z.object({
+  index: z.number().int().min(0).max(200),
+  page: z.number().int().min(1).max(500),
+  text: z.string().trim().min(1).max(4000),
+});
+export type ExtractedDocumentChunk = z.infer<typeof ExtractedDocumentChunkSchema>;
+
+export const ExtractedDocumentSchema = z.object({
+  fileName: z.string().trim().min(1).max(200),
+  pageCount: z.number().int().min(1).max(500),
+  text: z.string().max(50_000),
+  chunks: z.array(ExtractedDocumentChunkSchema).min(1).max(60),
+});
+export type ExtractedDocument = z.infer<typeof ExtractedDocumentSchema>;
+
 export const CreateLessonFieldsSchema = z.object({
   mode: ModeSchema,
   language: LanguageSchema,
@@ -53,12 +68,17 @@ export const CreateLessonFieldsSchema = z.object({
   source_lesson_id: UuidSchema.optional(),
   illustrations: BoolField.default(false),
   target_slides: z.coerce.number().int().min(3).max(12).optional(),
+  extracted_document: ExtractedDocumentSchema.optional(),
 });
 export type CreateLessonFields = z.infer<typeof CreateLessonFieldsSchema>;
 
 export function validateCreateLessonSource(f: CreateLessonFields, hasPdf: boolean): string | null {
-  if (f.source_lesson_id) return hasPdf || f.prompt ? "source_lesson_id cannot be combined with pdf or prompt" : null;
-  if (!hasPdf && !f.prompt) return "provide a pdf or a prompt";
+  if (f.source_lesson_id) {
+    return hasPdf || f.prompt || f.extracted_document
+      ? "source_lesson_id cannot be combined with pdf, prompt, or extracted_document"
+      : null;
+  }
+  if (!hasPdf && !f.prompt && !f.extracted_document) return "provide a pdf, extracted_document, or a prompt";
   return null;
 }
 
@@ -203,6 +223,7 @@ export const QaRequestMetaSchema = z
     transcript_confidence: z.number().min(0).max(1).optional(),
     snapshot: SnapshotMetaSchema.optional(),
     reveal_solution: z.boolean().default(false), // explicit, confirmed student action; socratic_reply only
+    local_context_chunks: z.array(z.object({ page: z.number().int().min(1).max(500), text: z.string().trim().min(1).max(1500) })).max(6).optional(),
   })
   .superRefine((v, ctx) => {
     const add = (message: string, path: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, message, path: [path] });

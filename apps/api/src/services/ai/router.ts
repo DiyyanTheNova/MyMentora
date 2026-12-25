@@ -19,6 +19,7 @@ import {
 } from "./provider";
 import { CloudflareProvider } from "./providers/cloudflare";
 import { GeminiProvider } from "./providers/gemini";
+import { MakronProvider } from "./providers/makron";
 import { OpenAICompatibleProvider } from "./providers/openai";
 
 export interface ModelAttemptTrace {
@@ -141,6 +142,9 @@ export function createAiRouter(deps: RouterDeps): AiRouter {
       env.MUXAI_BASE_URL,
       { name: "muxai", vision: false },
     );
+  }
+  if (!providers.makron && env.MAKRON_BASE_URL) {
+    providers.makron = new MakronProvider(env.MAKRON_BASE_URL);
   }
   const cfAccountId = env.CLOUDFLARE_ACCOUNT_ID ?? env.CF_ACCOUNT_ID;
   const cfApiToken = env.CLOUDFLARE_API_TOKEN ?? env.CF_API_TOKEN;

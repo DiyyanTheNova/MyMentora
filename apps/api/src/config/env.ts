@@ -16,7 +16,7 @@ const bool = (def: "true" | "false") =>
     .default(def)
     .transform((v) => v === "true" || v === "1");
 
-const chatProvider = z.enum(["gemini", "groq", "openai", "cloudflare", "muxai"]);
+const chatProvider = z.enum(["gemini", "groq", "openai", "cloudflare", "muxai", "makron"]);
 const embedProvider = z.enum(["gemini", "openai"]);
 
 const RawEnvSchema = z.object({
@@ -62,6 +62,12 @@ const RawEnvSchema = z.object({
       return trimmed.endsWith("/v1") ? trimmed : `${trimmed}/v1`;
     }, z.string().url().optional()),
   MUXAI_API_KEY: z.string().min(1).optional(),
+  MAKRON_BASE_URL: z
+    .preprocess((v) => {
+      if (typeof v !== "string") return undefined;
+      const trimmed = v.trim().replace(/\/+$/, "");
+      return trimmed === "" ? undefined : trimmed;
+    }, z.string().url().optional()),
   CLOUDFLARE_ACCOUNT_ID: z.string().min(1).optional(),
   CLOUDFLARE_API_TOKEN: z.string().min(1).optional(),
   CLOUDFLARE_IMAGE_MODEL: z.string().min(1).optional(),
@@ -128,6 +134,7 @@ export type Env = z.infer<typeof RawEnvSchema> & {
 function hasProviderKey(raw: z.infer<typeof RawEnvSchema>, provider: ProviderName): boolean {
   if (provider === "gemini") return Boolean(raw.GEMINI_API_KEY);
   if (provider === "muxai") return Boolean(raw.MUXAI_BASE_URL);
+  if (provider === "makron") return Boolean(raw.MAKRON_BASE_URL);
   if (provider === "groq") {
     return Boolean(raw.GROQ_API_KEY || (raw.OPENAI_API_KEY && raw.OPENAI_API_KEY.startsWith("gsk_")));
   }
@@ -237,6 +244,23 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
     ),
   );
 
+  const makronExplicitlyBlank =
+    Object.prototype.hasOwnProperty.call(source, "MAKRON_BASE_URL") &&
+    (typeof source.MAKRON_BASE_URL !== "string" || source.MAKRON_BASE_URL.trim() === "");
+  const effectiveMakronUrl = makronExplicitlyBlank
+    ? undefined
+    : (raw.MAKRON_BASE_URL ?? (raw.NODE_ENV === "test" ? undefined : "https://llmapi.makron.app"));
+
+  // Append Makron LLM Core as final backup when configured and not already explicitly listed.
+  if (effectiveMakronUrl) {
+    if (!strongChain.some((e) => e.provider === "makron")) {
+      strongChain.push({ provider: "makron", model: "default" });
+    }
+    if (!fastChain.some((e) => e.provider === "makron")) {
+      fastChain.push({ provider: "makron", model: "default" });
+    }
+  }
+
   const visionChain: ChainEntry[] = [];
   if (raw.LLM_VISION_CHAIN && raw.LLM_VISION_CHAIN.trim() !== "") {
     try {
@@ -284,6 +308,7 @@ export function loadEnv(source: Record<string, string | undefined> = process.env
 
   return {
     ...raw,
+    MAKRON_BASE_URL: effectiveMakronUrl,
     MUXAI_API_KEY: raw.MUXAI_API_KEY ?? (raw.MUXAI_BASE_URL ? "ollama" : undefined),
     SUPABASE_JWKS_URL: raw.SUPABASE_JWKS_URL ?? `${raw.SUPABASE_URL}/auth/v1/.well-known/jwks.json`,
     strongChain,

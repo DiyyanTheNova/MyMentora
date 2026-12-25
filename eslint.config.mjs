@@ -72,6 +72,7 @@ export default tseslint.config(
       "**/*.d.ts",
       "pnpm-lock.yaml",
       "apps/web/public/ort/**",
+      "apps/web/public/pdf.worker.min.mjs",
     ],
   },
   js.configs.recommended,

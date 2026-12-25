@@ -1,5 +1,5 @@
 // ---- Path: /apps/api/src/services/ai/provider.ts ----
-export type ProviderName = "gemini" | "groq" | "openai" | "cloudflare" | "muxai" | "anthropic" | "xai" | "deepseek";
+export type ProviderName = "gemini" | "groq" | "openai" | "cloudflare" | "muxai" | "makron" | "anthropic" | "xai" | "deepseek";
 export type Tier = "strong" | "fast" | "vision" | "embed" | "stt" | "tts";
 export type ChainEntry = { provider: ProviderName; model: string };
 

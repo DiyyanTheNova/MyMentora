@@ -66,6 +66,7 @@ export function applyByokState(next: ByokState): void {
   state = {
     activeProvider: next.activeProvider,
     providers: {
+      makron: { ...next.providers.makron },
       gemini: { ...next.providers.gemini },
       openai: { ...next.providers.openai },
       anthropic: { ...next.providers.anthropic },
@@ -84,8 +85,14 @@ export function getActiveByokBodyFields(): {
 } {
   if (state.activeProvider === "default") return {};
   const entry = state.providers[state.activeProvider];
+  const model = entry?.model.trim() ?? "default";
+  if (state.activeProvider === "makron") {
+    return {
+      byokProvider: "makron",
+      byokModel: model || "default",
+    };
+  }
   const key = entry?.apiKey.trim() ?? "";
-  const model = entry?.model.trim() ?? "";
   if (!key || !model) return {};
   return {
     byokProvider: state.activeProvider,
@@ -98,8 +105,14 @@ export function getActiveByokBodyFields(): {
 export function getActiveByokHeaders(): Record<string, string> {
   if (state.activeProvider === "default") return {};
   const entry = state.providers[state.activeProvider];
+  const model = entry?.model.trim() ?? "default";
+  if (state.activeProvider === "makron") {
+    return {
+      [BYOK_HEADERS.PROVIDER]: "makron",
+      [BYOK_HEADERS.MODEL]: model || "default",
+    };
+  }
   const key = entry?.apiKey.trim() ?? "";
-  const model = entry?.model.trim() ?? "";
   if (!key || !model) return {};
   return {
     [BYOK_HEADERS.PROVIDER]: state.activeProvider,

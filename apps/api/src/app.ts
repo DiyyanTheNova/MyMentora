@@ -126,7 +126,10 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await v1.register(lessonPagesRoutes);
     await v1.register(sttRoutes, deps.sttFetch ? { env, fetchImpl: deps.sttFetch } : { env });
     await v1.register(ttsRoutes, { tts: ttsService, env });
-    await v1.register(providersRoutes, deps.providerTestFetch ? { fetchImpl: deps.providerTestFetch } : {});
+    await v1.register(providersRoutes, {
+      ...(deps.providerTestFetch ? { fetchImpl: deps.providerTestFetch } : {}),
+      ...(env.MAKRON_BASE_URL ? { makronBaseUrl: env.MAKRON_BASE_URL } : {}),
+    });
     await v1.register(
       liveVoiceRoutes({
         enabled: env.ENABLE_GEMINI_LIVE,

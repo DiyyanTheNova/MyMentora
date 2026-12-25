@@ -3,6 +3,7 @@ import { z } from "zod";
 
 export const ByokProviderIdSchema = z.enum([
   "default",
+  "makron",
   "gemini",
   "openai",
   "anthropic",
@@ -12,6 +13,7 @@ export const ByokProviderIdSchema = z.enum([
 export type ByokProviderId = z.infer<typeof ByokProviderIdSchema>;
 
 export const ExternalByokProviderIdSchema = z.enum([
+  "makron",
   "gemini",
   "openai",
   "anthropic",
@@ -29,6 +31,7 @@ export const BYOK_HEADERS = {
 export interface ProviderCatalogEntry {
   id: ByokProviderId;
   name: string;
+  noKeyRequired?: boolean;
   keyPlaceholder?: string;
   defaultModel?: string;
   models: ReadonlyArray<{ id: string; label: string }>;
@@ -39,6 +42,13 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
     id: "default",
     name: "Default (Free)",
     models: [],
+  },
+  {
+    id: "makron",
+    name: "Makron Core (Backup / Unlimited)",
+    noKeyRequired: true,
+    defaultModel: "default",
+    models: [{ id: "default", label: "Makron Lite-Fast Core" }],
   },
   {
     id: "gemini",
@@ -98,11 +108,21 @@ export const PROVIDER_CATALOG: ReadonlyArray<ProviderCatalogEntry> = [
   },
 ];
 
-export const ProviderTestRequestSchema = z.object({
-  provider: ExternalByokProviderIdSchema,
-  api_key: z.string().trim().min(8).max(300),
-  model: z.string().trim().min(1).max(120),
-});
+export const ProviderTestRequestSchema = z
+  .object({
+    provider: ExternalByokProviderIdSchema,
+    api_key: z.string().trim().max(300).optional(),
+    model: z.string().trim().min(1).max(120),
+  })
+  .superRefine((v, ctx) => {
+    if (v.provider !== "makron" && (!v.api_key || v.api_key.length < 8)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "API key must be at least 8 characters",
+        path: ["api_key"],
+      });
+    }
+  });
 export type ProviderTestRequest = z.infer<typeof ProviderTestRequestSchema>;
 
 export const ProviderTestStatusSchema = z.enum([

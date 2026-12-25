@@ -295,6 +295,20 @@ export async function createLesson(
   signal?: AbortSignal,
   onProgress?: (stage: CreateLessonStage, percent: number) => void,
 ): Promise<CreateLessonResponse> {
+  // Fast zero-RAM path: when the browser already extracted study text via IndexedDB/pdfjs, send JSON directly.
+  if (fields.extracted_document && !file) {
+    onProgress?.("preparing", 65);
+    const byok = getActiveByokBodyFields();
+    const res = await authedFetch("/v1/lessons", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...fields, ...byok }),
+      ...withSignal(signal),
+    });
+    onProgress?.("preparing", 100);
+    return CreateLessonResponseSchema.parse(await res.json());
+  }
+
   if (file) {
     const fd = new FormData();
     fd.set("mode", fields.mode);

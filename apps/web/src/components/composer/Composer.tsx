@@ -5,6 +5,7 @@ import {
   CreateLessonFieldsSchema,
   LIMITS,
   validateCreateLessonSource,
+  type ExtractedDocument,
   type Mode,
 } from "@tutor/shared";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -45,6 +46,8 @@ import {
 import { playUiSound } from "@/lib/audio/ui-sounds";
 import { mapApiError, mapAuthDiagnostic, type MappedApiError } from "@/lib/errors/map-api-error";
 import { buildDemoHref } from "@/lib/routes/lesson-route";
+import { extractStudyFileInBrowser } from "@/lib/files/extract-client";
+import { listCachedStudyDocuments, type CachedStudyDocument } from "@/lib/storage/file-cache";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import type { StringKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
@@ -95,6 +98,9 @@ export function Composer() {
   const [tab, setTab] = useState<InputTab>("type");
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [cachedDocs, setCachedDocs] = useState<CachedStudyDocument[]>([]);
+  const [selectedCachedDoc, setSelectedCachedDoc] = useState<CachedStudyDocument | null>(null);
+  const [parseStatus, setParseStatus] = useState<string | null>(null);
   const [sketchBytes, setSketchBytes] = useState<number | null>(null);
   const [strokeCount, setStrokeCount] = useState(0);
   const [mode, setMode] = useState<Mode>("topic_explainer");
@@ -125,6 +131,16 @@ export function Composer() {
     el.style.height = "auto";
     el.style.height = `${Math.min(220, Math.max(96, el.scrollHeight))}px`;
   }, [prompt, tab]);
+
+  useEffect(() => {
+    let active = true;
+    void listCachedStudyDocuments(4).then((docs) => {
+      if (active) setCachedDocs(docs);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!sessionReady) return;
@@ -170,6 +186,7 @@ export function Composer() {
       return;
     }
     setFile(f);
+    setSelectedCachedDoc(null);
     playUiSound("pop", { fromUserGesture: true });
   };
 
@@ -210,10 +227,37 @@ export function Composer() {
       }
     }
 
+    let extractedDoc: ExtractedDocument | undefined;
+    let uploadFile: File | null = file;
+
+    if (selectedCachedDoc && !file) {
+      extractedDoc = {
+        fileName: selectedCachedDoc.fileName,
+        pageCount: selectedCachedDoc.pageCount,
+        text: selectedCachedDoc.extractedText,
+        chunks: selectedCachedDoc.chunks.slice(0, 60),
+      };
+    } else if (file && !isImageFile(file)) {
+      setSubmitting(true);
+      setParseStatus("Reading file in browser...");
+      const parsed = await extractStudyFileInBrowser(file, (msg) => setParseStatus(msg));
+      setParseStatus(null);
+      if (parsed && parsed.chunks.length > 0 && !parsed.needsServerOcr) {
+        extractedDoc = {
+          fileName: parsed.fileName,
+          pageCount: parsed.pageCount,
+          text: parsed.extractedText,
+          chunks: parsed.chunks.slice(0, 60),
+        };
+        uploadFile = null; // zero Render Free PDF RAM path
+        void listCachedStudyDocuments(4).then((docs) => setCachedDocs(docs));
+      }
+    }
+
     const effectivePrompt = (
       prompt.trim() ||
       sketchPrompt ||
-      (file ? t("new.file.defaultPrompt") : "")
+      (uploadFile || extractedDoc ? t("new.file.defaultPrompt") : "")
     ).trim();
     const fields = CreateLessonFieldsSchema.safeParse({
       mode,
@@ -221,28 +265,33 @@ export function Composer() {
       illustrations,
       target_slides: targetSlides,
       ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
+      ...(extractedDoc ? { extracted_document: extractedDoc } : {}),
     });
     if (!fields.success) {
       setErrorObj("new.error.invalid");
+      setSubmitting(false);
       return;
     }
-    if (validateCreateLessonSource(fields.data, file !== null) !== null) {
+    if (validateCreateLessonSource(fields.data, uploadFile !== null) !== null) {
       setErrorObj("new.error.needSource");
+      setSubmitting(false);
       return;
     }
 
     setSubmitting(true);
-    setUploadStage(file ? "uploading" : "preparing");
-    setUploadPercent(file ? 0 : 40);
+    setUploadStage(uploadFile ? "uploading" : "preparing");
+    setUploadPercent(uploadFile ? 0 : 40);
     try {
-      const res = await createLesson(fields.data, file, undefined, (stage, percent) => {
+      const res = await createLesson(fields.data, uploadFile, undefined, (stage, percent) => {
         setUploadStage(stage);
         setUploadPercent(percent);
       });
       setPrompt("");
       setFile(null);
+      setSelectedCachedDoc(null);
       setSketchBytes(null);
       setStrokeCount(0);
+      setParseStatus(null);
       if (fileInputRef.current) fileInputRef.current.value = "";
       triggerRipple({ reason: "lesson_start" });
       router.push(`/lesson/${res.lesson_id}`);
@@ -251,9 +300,10 @@ export function Composer() {
       setErrorObj(err);
       setUploadStage(null);
       setUploadPercent(0);
+      setParseStatus(null);
       setSubmitting(false);
     }
-  }, [submitting, voice, tab, prompt, mode, targetSlides, language, illustrations, file, t, triggerRipple, router]);
+  }, [submitting, voice, tab, prompt, mode, targetSlides, language, illustrations, file, selectedCachedDoc, t, triggerRipple, router]);
 
   const onFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -278,7 +328,7 @@ export function Composer() {
       : null;
 
   const hasTypedOrAttached =
-    prompt.trim().length > 0 || file !== null || (tab === "write" && strokeCount > 0);
+    prompt.trim().length > 0 || file !== null || selectedCachedDoc !== null || (tab === "write" && strokeCount > 0);
   const illustrationTitle =
     illustrationsAvailable === false ? t("new.illustrations.unavailable") : t("new.illustrations.available");
 
@@ -383,8 +433,45 @@ export function Composer() {
 
         {/* Middle Zone: attachment chips + animated Type / Write / Voice surface */}
         <div className="px-4 py-3">
-          {(file || sketchBytes !== null) && (
+          {(file || selectedCachedDoc || sketchBytes !== null || parseStatus || cachedDocs.length > 0) && (
             <div className="mb-2.5 flex flex-wrap items-center gap-2">
+              {selectedCachedDoc && !file && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-paper px-3 py-1 text-xs font-semibold text-ink">
+                  <FileText aria-hidden="true" className="size-3.5 text-emerald" />
+                  <span className="max-w-[220px] truncate">{selectedCachedDoc.fileName}</span>
+                  <span className="text-ink-muted">· {selectedCachedDoc.pageCount}p cached</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCachedDoc(null)}
+                    aria-label={t("new.drop.remove")}
+                    className="ml-0.5 rounded-full p-0.5 text-ink-muted hover:bg-card hover:text-ink"
+                  >
+                    <X aria-hidden="true" className="size-3" />
+                  </button>
+                </span>
+              )}
+              {parseStatus && (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/15 bg-paper px-3 py-1 text-xs font-medium text-ink-muted">
+                  <Loader2 aria-hidden="true" className="size-3 animate-spin" />
+                  <span>{parseStatus}</span>
+                </span>
+              )}
+              {!file && !selectedCachedDoc && cachedDocs.length > 0 && cachedDocs.map((doc) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedCachedDoc(doc);
+                    setErrorObj(null);
+                    playUiSound("pop", { fromUserGesture: true });
+                  }}
+                  title={`${doc.fileName} (${doc.pageCount}p cached)`}
+                  className="inline-flex max-w-[180px] items-center gap-1 rounded-full border border-ink/15 bg-[#EFE7D8] px-2.5 py-0.5 text-[11px] font-medium text-ink transition hover:border-ink/40"
+                >
+                  <FileText aria-hidden="true" className="size-3 shrink-0 text-emerald" />
+                  <span className="truncate">{doc.fileName}</span>
+                </button>
+              ))}
               {file && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-3 py-1 text-xs font-semibold text-ink">
                   {isImageFile(file) ? (

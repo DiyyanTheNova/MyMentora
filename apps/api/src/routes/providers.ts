@@ -11,6 +11,7 @@ import { testByokProviderConnection } from "../services/ai/byok";
 
 export interface ProvidersRoutesOptions {
   fetchImpl?: typeof fetch;
+  makronBaseUrl?: string;
 }
 
 export const providersRoutes: FastifyPluginAsync<ProvidersRoutesOptions> = async (app, opts) => {
@@ -42,6 +43,7 @@ export const providersRoutes: FastifyPluginAsync<ProvidersRoutesOptions> = async
 
       const result = await testByokProviderConnection(request.body, {
         ...(opts.fetchImpl ? { fetchImpl: opts.fetchImpl } : {}),
+        ...(opts.makronBaseUrl ? { makronBaseUrl: opts.makronBaseUrl } : {}),
       });
       request.log.info(
         { provider: request.body.provider, model: request.body.model, ok: result.ok, status: result.status },

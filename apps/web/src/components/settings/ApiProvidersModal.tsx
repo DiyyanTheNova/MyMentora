@@ -18,6 +18,7 @@ function cloneState(s: ByokState): ByokState {
   return {
     activeProvider: s.activeProvider,
     providers: {
+      makron: { ...s.providers.makron },
       gemini: { ...s.providers.gemini },
       openai: { ...s.providers.openai },
       anthropic: { ...s.providers.anthropic },
@@ -97,8 +98,9 @@ export function ApiProvidersModal({
 
   const runTest = async () => {
     if (!extId || !entry || testing) return;
+    const isZeroKey = Boolean(catalogItem.noKeyRequired);
     const trimmedKey = entry.apiKey.trim();
-    if (!trimmedKey) {
+    if (!isZeroKey && !trimmedKey) {
       setTestReason(t("api.keyRequired"));
       updateExternal({ status: "error" });
       return;
@@ -108,7 +110,7 @@ export function ApiProvidersModal({
     try {
       const res = await testProviderConnection({
         provider: extId,
-        api_key: trimmedKey,
+        ...(isZeroKey ? {} : { api_key: trimmedKey }),
         model: entry.model,
       });
       if (res.ok && res.status === "ready") {
@@ -133,7 +135,11 @@ export function ApiProvidersModal({
     onClose();
   };
 
-  const canSave = !isExternal || (Boolean(entry?.apiKey.trim()) && Boolean(entry?.model.trim()));
+  const canSave =
+    !isExternal ||
+    (catalogItem.noKeyRequired
+      ? Boolean(entry?.model.trim())
+      : Boolean(entry?.apiKey.trim()) && Boolean(entry?.model.trim()));
 
   return (
     <div
@@ -299,35 +305,44 @@ export function ApiProvidersModal({
                   )}
                 </div>
 
-                {/* Masked API Key Input with Eye Toggle */}
-                <div className="space-y-1.5">
-                  <label htmlFor={`byok-key-${selectedTab}`} className="block text-xs font-bold text-[#141722]">
-                    {t("api.keyLabel")}
-                  </label>
-                  <div
-                    className="flex items-center gap-2 rounded-xl px-3 py-2"
-                    style={{ background: "#EFE7D8", border: "1.5px solid #141722" }}
-                  >
-                    <input
-                      id={`byok-key-${selectedTab}`}
-                      type={showKey ? "text" : "password"}
-                      value={entry.apiKey}
-                      onChange={(e) => updateExternal({ apiKey: e.target.value, status: undefined })}
-                      placeholder={catalogItem.keyPlaceholder ?? "API key"}
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="min-w-0 flex-1 bg-transparent font-mono text-sm text-[#141722] placeholder:text-[#5D616E]/65 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowKey((v) => !v)}
-                      aria-label={showKey ? t("api.hideKey") : t("api.showKey")}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#141722] hover:bg-[#FBF8F1]"
+                {/* Masked API Key Input with Eye Toggle (hidden for zero-key Makron Core) */}
+                {!catalogItem.noKeyRequired ? (
+                  <div className="space-y-1.5">
+                    <label htmlFor={`byok-key-${selectedTab}`} className="block text-xs font-bold text-[#141722]">
+                      {t("api.keyLabel")}
+                    </label>
+                    <div
+                      className="flex items-center gap-2 rounded-xl px-3 py-2"
+                      style={{ background: "#EFE7D8", border: "1.5px solid #141722" }}
                     >
-                      {showKey ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
-                    </button>
+                      <input
+                        id={`byok-key-${selectedTab}`}
+                        type={showKey ? "text" : "password"}
+                        value={entry.apiKey}
+                        onChange={(e) => updateExternal({ apiKey: e.target.value, status: undefined })}
+                        placeholder={catalogItem.keyPlaceholder ?? "API key"}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="min-w-0 flex-1 bg-transparent font-mono text-sm text-[#141722] placeholder:text-[#5D616E]/65 focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowKey((v) => !v)}
+                        aria-label={showKey ? t("api.hideKey") : t("api.showKey")}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#141722] hover:bg-[#FBF8F1]"
+                      >
+                        {showKey ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                ) : (
+                  <p
+                    className="rounded-xl px-3 py-2.5 text-xs leading-relaxed text-[#5D616E]"
+                    style={{ background: "#EFE7D8", border: "1px solid #DFD5C3" }}
+                  >
+                    Zero API key required — routes directly through MyMenota&apos;s server-side Makron Core pool (`GET /api/health` + `/api/chat`).
+                  </p>
+                )}
 
                 {/* Model Selector + Custom Model + Test Connection */}
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-end">

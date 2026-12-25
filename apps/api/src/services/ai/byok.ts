@@ -12,6 +12,7 @@ import { ROLE_BUDGETS } from "./budget";
 import { ProviderError, stripCodeFences, type ChatProvider } from "./provider";
 import { AnthropicProvider } from "./providers/anthropic";
 import { GeminiProvider } from "./providers/gemini";
+import { MakronProvider } from "./providers/makron";
 import { OpenAICompatibleProvider } from "./providers/openai";
 import type { AiRouter, ObjectCallArgs, ObjectCallResult, StreamCallArgs } from "./router";
 
@@ -22,6 +23,7 @@ export interface ByokOverride {
 }
 
 const PROVIDER_BASE_URLS = {
+  makron: "https://llmapi.makron.app",
   gemini: "https://generativelanguage.googleapis.com",
   openai: "https://api.openai.com/v1",
   anthropic: "https://api.anthropic.com",
@@ -86,10 +88,18 @@ export function parseByokBody(rawBody: unknown): ByokOverride | null {
   const rawProvider = typeof obj.byokProvider === "string" ? obj.byokProvider.trim().toLowerCase() : "";
   const rawModel = typeof obj.byokModel === "string" ? obj.byokModel.trim() : "";
   const rawKey = typeof obj.byokApiKey === "string" ? obj.byokApiKey.trim() : "";
-  if (!rawProvider || rawProvider === "default" || !rawModel || !rawKey) return null;
+  if (!rawProvider || rawProvider === "default") return null;
 
   const parsedProvider = ExternalByokProviderIdSchema.safeParse(rawProvider);
   if (!parsedProvider.success) return null;
+  if (parsedProvider.data === "makron") {
+    return {
+      provider: "makron",
+      model: rawModel || "default",
+      apiKey: "makron-no-key",
+    };
+  }
+  if (!rawModel || !rawKey) return null;
   if (rawKey.length < 8 || rawKey.length > 300) return null;
   if (rawModel.length < 1 || rawModel.length > 120) return null;
 
@@ -114,12 +124,20 @@ export function parseByokHeaders(headers: IncomingHttpHeaders): ByokOverride | n
   const rawModel = singleHeader(headers[BYOK_HEADERS.MODEL]);
   const rawKey = singleHeader(headers[BYOK_HEADERS.KEY]);
 
-  if (!rawProvider || rawProvider === "default" || !rawKey || !rawModel) {
+  if (!rawProvider || rawProvider === "default") {
     return null;
   }
 
   const parsedProvider = ExternalByokProviderIdSchema.safeParse(rawProvider.toLowerCase());
   if (!parsedProvider.success) return null;
+  if (parsedProvider.data === "makron") {
+    return {
+      provider: "makron",
+      model: rawModel || "default",
+      apiKey: "makron-no-key",
+    };
+  }
+  if (!rawKey || !rawModel) return null;
   if (rawKey.length < 8 || rawKey.length > 300) return null;
   if (rawModel.length < 1 || rawModel.length > 120) return null;
 
@@ -130,8 +148,10 @@ export function parseByokHeaders(headers: IncomingHttpHeaders): ByokOverride | n
   };
 }
 
-export function createByokChatProvider(override: ByokOverride): ChatProvider {
+export function createByokChatProvider(override: ByokOverride, makronBaseUrl = PROVIDER_BASE_URLS.makron): ChatProvider {
   switch (override.provider) {
+    case "makron":
+      return new MakronProvider(makronBaseUrl);
     case "gemini":
       return new GeminiProvider(override.apiKey, PROVIDER_BASE_URLS.gemini);
     case "openai":
@@ -339,7 +359,7 @@ export function createByokRouter(
  */
 export async function testByokProviderConnection(
   req: ProviderTestRequest,
-  opts: { signal?: AbortSignal; fetchImpl?: typeof fetch; timeoutMs?: number } = {},
+  opts: { signal?: AbortSignal; fetchImpl?: typeof fetch; timeoutMs?: number; makronBaseUrl?: string } = {},
 ): Promise<ProviderTestResponse> {
   const fetchFn = opts.fetchImpl ?? fetch;
   const timed = createTimedAbort(opts.signal, opts.timeoutMs ?? 12_000);
@@ -371,13 +391,19 @@ export async function testByokProviderConnection(
 
   try {
     let res: Response;
-    if (req.provider === "gemini") {
+    if (req.provider === "makron") {
+      const baseUrl = (opts.makronBaseUrl ?? PROVIDER_BASE_URLS.makron).replace(/\/+$/, "");
+      res = await fetchFn(`${baseUrl}/api/health`, {
+        method: "GET",
+        signal: timed.signal,
+      });
+    } else if (req.provider === "gemini") {
       const url = `${PROVIDER_BASE_URLS.gemini}/v1beta/models/${encodeURIComponent(req.model)}:generateContent`;
       res = await fetchFn(url, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": req.api_key,
+          "x-goog-api-key": req.api_key ?? "",
         },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: "ping" }] }],
@@ -390,7 +416,7 @@ export async function testByokProviderConnection(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-api-key": req.api_key,
+          "x-api-key": req.api_key ?? "",
           "anthropic-version": "2023-06-01",
         },
         body: JSON.stringify({
@@ -406,7 +432,7 @@ export async function testByokProviderConnection(
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${req.api_key}`,
+          Authorization: `Bearer ${req.api_key ?? ""}`,
         },
         body: JSON.stringify({
           model: req.model,

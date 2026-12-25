@@ -70,6 +70,7 @@ export interface TtsConfig {
   cfAccountId?: string;
   cfApiToken?: string;
   cfModels?: string[];
+  makronBaseUrl?: string;
 }
 
 export interface TtsServiceOptions {
@@ -259,12 +260,13 @@ export class TtsService {
   }
 
   private async synthesizeChain(text: string, lang: Language, voicePreset?: GeminiVoicePreset): Promise<TtsAudio> {
-    type Target = { kind: "cf"; model: string } | { kind: "gemini"; model: string };
+    type Target = { kind: "cf"; model: string } | { kind: "gemini"; model: string } | { kind: "makron"; model: string };
     const targets: Target[] = [];
     if (lang === "en") {
       for (const m of this.cfModels) targets.push({ kind: "cf", model: m });
     }
     for (const m of this.geminiModels) targets.push({ kind: "gemini", model: m });
+    if (this.cfg.makronBaseUrl) targets.push({ kind: "makron", model: "makron-tts" });
 
     let lastError: ProviderError = new ProviderError("unavailable", 503, undefined, "tts_no_models");
 
@@ -275,7 +277,9 @@ export class TtsService {
       try {
         return target.kind === "cf"
           ? await this.synthesizeCloudflare(target.model, text, voicePreset)
-          : await this.synthesizeGemini(target.model, text, lang, voicePreset);
+          : target.kind === "makron"
+            ? await this.synthesizeMakron(text)
+            : await this.synthesizeGemini(target.model, text, lang, voicePreset);
       } catch (err) {
         const pErr =
           err instanceof ProviderError
@@ -340,6 +344,32 @@ export class TtsService {
       throw new ProviderError("invalid_output", 200, undefined, "cf_tts_empty_audio");
     }
     return parseTtsAudio(raw, ct, text);
+  }
+
+  private async synthesizeMakron(text: string): Promise<TtsAudio> {
+    const doFetch = this.opts.fetchImpl ?? fetch;
+    const baseUrl = (this.cfg.makronBaseUrl ?? "").replace(/\/+$/, "");
+    const timeout = AbortSignal.timeout(this.opts.timeoutMs ?? 20_000);
+    let res: Response;
+    try {
+      res = await doFetch(`${baseUrl}/api/tts`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ text }),
+        signal: timeout,
+      });
+    } catch (err) {
+      if (timeout.aborted) throw new ProviderError("timeout", undefined, undefined, "makron_tts_timeout");
+      throw new ProviderError("unavailable", undefined, undefined, err instanceof Error ? err.name : "makron_tts_network");
+    }
+    if (!res.ok) {
+      throw new ProviderError(kindForStatus(res.status), res.status, undefined, `makron_tts_http_${res.status}`);
+    }
+    const raw = Buffer.from(await res.arrayBuffer());
+    if (raw.length < 32) {
+      throw new ProviderError("invalid_output", 200, undefined, "makron_tts_empty_audio");
+    }
+    return parseTtsAudio(raw, res.headers.get("content-type") ?? "audio/mpeg", text);
   }
 
   private async synthesizeGemini(
@@ -408,7 +438,8 @@ export function createTtsService(env: Env, opts: TtsServiceOptions = {}): TtsSer
   const cfModels = [env.CF_TTS_MODEL ?? "", env.CF_TTS_FALLBACK_MODEL ?? ""].filter((m) => m.trim().length > 0);
   const hasGemini = Boolean(env.GEMINI_API_KEY && geminiModels.length > 0);
   const hasCf = Boolean(cfAccountId && cfApiToken && cfModels.length > 0);
-  if (!hasGemini && !hasCf) return null;
+  const hasMakron = Boolean(env.MAKRON_BASE_URL);
+  if (!hasGemini && !hasCf && !hasMakron) return null;
 
   return new TtsService(
     {
@@ -421,6 +452,7 @@ export function createTtsService(env: Env, opts: TtsServiceOptions = {}): TtsSer
       ...(cfAccountId ? { cfAccountId } : {}),
       ...(cfApiToken ? { cfApiToken } : {}),
       cfModels,
+      ...(env.MAKRON_BASE_URL ? { makronBaseUrl: env.MAKRON_BASE_URL } : {}),
     },
     opts,
   );

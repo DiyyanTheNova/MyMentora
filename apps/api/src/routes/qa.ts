@@ -23,6 +23,7 @@ import { ProviderError } from "../services/ai/provider";
 import { retrieveForQa } from "../services/ai/qa-ports";
 import { streamQaAnswer } from "../services/ai/qa-stream";
 import { canEnableGoogleSearch, runGoogleSearch } from "../services/ai/tools/google-search";
+import { sanitizeText } from "../services/ingest/sanitize";
 import { loadOwnedLesson, parseLooseProtocol, resolveClients, type LessonRow } from "../services/lessons/access";
 import {
   getSampleSocraticState,
@@ -322,9 +323,9 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
           meta.question_text ??
           (findings && findings.transcribed_text.length > 0 ? findings.transcribed_text : "Please explain the part I circled.");
 
-        // RAG ladder through the user client (S-21); prompt-only / public demo lessons have no source.
+        // RAG ladder through the user client (S-21); falls back to sanitized client IndexedDB excerpts if supplied.
         const pageHint = slide.source_pages.length > 0 ? slide.source_pages : (priv.notes?.source_pages_used ?? []);
-        const retrieval: { mode: RetrievalMode; chunks: { page: number; content: string }[] } =
+        let retrieval: { mode: RetrievalMode; chunks: { page: number; content: string }[] } =
           lesson.sourceKind === "pdf" && user
             ? await retrieveForQa({
                 router: app.aiRouter,
@@ -336,6 +337,15 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
                 pageHint,
               })
             : { mode: "none", chunks: [] };
+
+        if (retrieval.chunks.length === 0 && meta.local_context_chunks && meta.local_context_chunks.length > 0) {
+          const cleanLocal = meta.local_context_chunks
+            .map((c) => ({ page: c.page, content: sanitizeText(c.text, { maxChars: 1500 }).text }))
+            .filter((c) => c.content.length > 0);
+          if (cleanLocal.length > 0) {
+            retrieval = { mode: "keyword", chunks: cleanLocal };
+          }
+        }
 
         sse.send({ event: "qa.accepted", data: { request_id: meta.request_id, used_vision: findings !== null } });
 
