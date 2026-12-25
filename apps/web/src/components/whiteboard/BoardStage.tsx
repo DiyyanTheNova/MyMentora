@@ -2,7 +2,7 @@
 "use client";
 import { TOKENS } from "@tutor/shared";
 import Link from "next/link";
-import type { StringKey } from "../../lib/i18n";
+import { mapApiError } from "../../lib/errors/map-api-error";
 import { useLocale } from "../../lib/i18n/LocaleProvider";
 import { CircleAskOverlay } from "../overlay/CircleAskOverlay";
 import { usePlayer } from "../player/PlayerProvider";
@@ -11,9 +11,9 @@ import { SubViewSheet } from "./SubViewSheet";
 
 function Placeholder() {
   const { stream } = usePlayer();
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   if (stream.status === "error") {
-    const errMsg = stream.errorKey ? t(stream.errorKey as StringKey) : t("error.generation_failed");
+    const errMsg = mapApiError(stream.errorObj ?? stream.errorKey ?? "error.generation_failed", locale).message;
     return (
       <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center" role="alert">
         <p className="max-w-md text-sm font-medium" style={{ color: TOKENS.coral }}>

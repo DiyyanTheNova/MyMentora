@@ -23,7 +23,7 @@ export function TextSlot({ action }: { action: ActionOf<"write_text"> }) {
   const color = STYLE_INK[action.style];
   const font = action.style === "heading" ? FONT_DISPLAY : action.style === "handwritten_note" ? FONT_HAND : FONT_UI;
   const box: CSSProperties = { color, fontFamily: font };
-  const accent = action.style === "problem_setup" || action.style === "exam_trap" || action.style === "final_answer";
+  const accent = action.style === "exam_trap" || action.style === "final_answer";
   if (accent) {
     box.borderLeft = `4px solid ${color}`;
     box.paddingLeft = 12;

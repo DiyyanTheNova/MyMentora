@@ -3,10 +3,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  getDemoLesson,
   goldenFor,
   PublicLessonProtocolSchema,
   SCHEMA_VERSION,
   TeacherNotesSchema,
+  type DemoSlug,
   type Language,
   type Mode,
   type PublicLessonProtocol,
@@ -54,4 +56,39 @@ export function getGoldenLessonBundle(args: {
     protocol: getGoldenLessonProtocol(args),
     notes: getGoldenTeacherNotes(args.mode),
   };
+}
+
+export function getDemoLessonBundle(args: {
+  slug: DemoSlug;
+  lessonId?: string;
+}): { protocol: PublicLessonProtocol; notes: TeacherNotes } {
+  const entry = getDemoLesson(args.slug);
+  const protocol = PublicLessonProtocolSchema.parse({
+    ...entry.protocol,
+    schema_version: SCHEMA_VERSION,
+    lesson_id: args.lessonId ?? entry.protocol.lesson_id,
+  });
+  const notes = TeacherNotesSchema.parse({
+    core_objective: entry.summary.slice(0, 300),
+    board_summary: `${entry.meta.title}: ${entry.summary}`.slice(0, 900),
+    worked_solution: {
+      steps: [
+        {
+          n: 1,
+          explanation: entry.summary.slice(0, 400),
+          result: entry.finalAnswer.slice(0, 120),
+        },
+      ],
+      final_answer: entry.finalAnswer.slice(0, 300),
+      verification: {
+        method: "independent_resolve",
+        passed: true,
+        notes: "Verified built-in demo fixture.",
+      },
+    },
+    likely_misconceptions: [],
+    exam_traps: [],
+    source_pages_used: [],
+  });
+  return { protocol, notes };
 }

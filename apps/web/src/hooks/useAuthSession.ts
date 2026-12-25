@@ -3,22 +3,32 @@
 
 import type { User } from "@supabase/supabase-js";
 import { useCallback, useEffect, useState } from "react";
-import { ensureAnonymousSession, getSupabase } from "../lib/auth-token";
+import { ensureAnonymousSessionDetailed, getSupabase, refreshOrRenewSession } from "../lib/auth-token";
 
 export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
   const autoGuest = opts.autoGuest ?? true;
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [authErrorStatus, setAuthErrorStatus] = useState<number | null>(null);
+  const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     const supabase = getSupabase();
 
     if (autoGuest) {
-      void ensureAnonymousSession().then((session) => {
+      void ensureAnonymousSessionDetailed().then((result) => {
         if (!active) return;
-        setUser(session?.user ?? null);
+        setUser(result.session?.user ?? null);
+        if (!result.session && result.errorMessage) {
+          setAuthErrorStatus(result.errorStatus);
+          setAuthErrorMessage(result.errorMessage);
+          setError(result.errorMessage);
+        } else {
+          setAuthErrorStatus(null);
+          setAuthErrorMessage(null);
+        }
         setLoading(false);
       });
     } else {
@@ -32,6 +42,11 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       setUser(session?.user ?? null);
+      if (session?.user) {
+        setAuthErrorStatus(null);
+        setAuthErrorMessage(null);
+        setError(null);
+      }
       setLoading(false);
     });
 
@@ -41,8 +56,28 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
     };
   }, [autoGuest]);
 
+  const retrySession = useCallback(async (): Promise<boolean> => {
+    setLoading(true);
+    setError(null);
+    setAuthErrorStatus(null);
+    setAuthErrorMessage(null);
+    const result = await refreshOrRenewSession();
+    setUser(result.session?.user ?? null);
+    if (!result.session) {
+      setAuthErrorStatus(result.errorStatus ?? 401);
+      setAuthErrorMessage(result.errorMessage ?? "Authentication failed.");
+      setError(result.errorMessage ?? "Authentication failed.");
+      setLoading(false);
+      return false;
+    }
+    setLoading(false);
+    return true;
+  }, []);
+
   const signInWithEmail = useCallback(async (email: string, password: string): Promise<boolean> => {
     setError(null);
+    setAuthErrorStatus(null);
+    setAuthErrorMessage(null);
     const supabase = getSupabase();
     const { data, error: err } = await supabase.auth.signInWithPassword({
       email: email.trim(),
@@ -50,6 +85,8 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
     });
     if (err) {
       setError(err.message);
+      setAuthErrorStatus(typeof err.status === "number" ? err.status : null);
+      setAuthErrorMessage(err.message);
       return false;
     }
     setUser(data.user ?? null);
@@ -106,10 +143,15 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
 
   const continueAsGuest = useCallback(async (): Promise<boolean> => {
     setError(null);
+    setAuthErrorStatus(null);
+    setAuthErrorMessage(null);
     const supabase = getSupabase();
     const { data, error: err } = await supabase.auth.signInAnonymously();
     if (err) {
+      const status = typeof err.status === "number" ? err.status : null;
       setError(err.message);
+      setAuthErrorStatus(status);
+      setAuthErrorMessage(err.message);
       return false;
     }
     setUser(data.session?.user ?? null);
@@ -118,6 +160,8 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
 
   const signOut = useCallback(async (): Promise<void> => {
     setError(null);
+    setAuthErrorStatus(null);
+    setAuthErrorMessage(null);
     const supabase = getSupabase();
     await supabase.auth.signOut();
     setUser(null);
@@ -150,9 +194,17 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
   return {
     user,
     isAnonymous: user?.is_anonymous ?? true,
+    sessionReady: !loading && user !== null,
     loading,
     error,
-    clearError: () => setError(null),
+    authErrorStatus,
+    authErrorMessage,
+    retrySession,
+    clearError: () => {
+      setError(null);
+      setAuthErrorStatus(null);
+      setAuthErrorMessage(null);
+    },
     signInWithEmail,
     signUpWithEmail,
     sendMagicLink,

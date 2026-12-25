@@ -32,8 +32,17 @@ import { isAppError } from "../lib/errors";
 import type { Logger } from "../lib/logger";
 import type { Env } from "../config/env";
 import { getGoldenLessonBundle, getGoldenLessonProtocol } from "../fixtures";
+import { resolveByokOverride, setEphemeralLessonByok } from "../services/ai/byok";
 import { runPass2ExtendSlides } from "../services/ai/pass2-stepper";
-import { validatePdf } from "../services/ingest/pdf-validate";
+import { chunkPages } from "../services/ingest/chunker";
+import { storeChunks } from "../services/ingest/embed";
+import { maxPagesFor, validatePdf } from "../services/ingest/pdf-validate";
+import {
+  detectStudyFileKind,
+  extractStudyFileText,
+  normalizeStudyImage,
+  runWithIngestSlot,
+} from "../services/ingest/study-file";
 import { replayGoldenFixture } from "../services/lessons/fixture-replay";
 
 const LessonIdParamsSchema = z.object({
@@ -50,13 +59,19 @@ const MODE_FALLBACK_TITLE: Record<Mode, string> = {
   exam_prep: "Exam prep session",
 };
 
-function deriveInitialTitle(prompt?: string, pdfFilename?: string, mode: Mode = "topic_explainer"): string {
+function defaultPromptForFile(language: "en" | "bn" | "banglish"): string {
+  return language === "bn"
+    ? "আপলোড করা ফাইলটি ধাপে ধাপে সহজভাবে শেখাও"
+    : "Teach this uploaded study material step by step";
+}
+
+function deriveInitialTitle(prompt?: string, filename?: string, mode: Mode = "topic_explainer"): string {
   const cleanPrompt = (prompt ?? "").replace(/\s+/g, " ").trim();
   if (cleanPrompt.length > 0) return cleanPrompt.slice(0, 70);
-  if (pdfFilename) {
-    const base = pdfFilename
+  if (filename) {
+    const base = filename
       .replace(/^.*[/\\]/, "")
-      .replace(/\.pdf$/i, "")
+      .replace(/\.(pdf|docx|pptx|txt|png|jpe?g|webp)$/i, "")
       .replace(/[^\p{L}\p{N}\s._-]/gu, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -114,32 +129,34 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
       }
 
       let rawFields: Record<string, unknown> = {};
-      let pdfBuffer: Buffer | null = null;
-      let pdfFilename: string | undefined;
+      let uploadedBuffer: Buffer | null = null;
+      let uploadedFilename: string | undefined;
+      let uploadedMime: string | undefined;
 
       if (request.isMultipart()) {
         const parts = request.parts({
           limits: {
-            fileSize: LIMITS.PDF_MAX_BYTES,
+            fileSize: LIMITS.STUDY_FILE_MAX_BYTES,
             files: 1,
-            fields: 6,
-            parts: 8,
+            fields: 9,
+            parts: 11,
           },
         });
 
         for await (const part of parts) {
           if (part.type === "file") {
-            if (part.fieldname !== "pdf") {
+            if (part.fieldname !== "pdf" && part.fieldname !== "file") {
               await part.toBuffer();
               continue;
             }
-            pdfFilename = part.filename;
+            uploadedFilename = part.filename;
+            uploadedMime = part.mimetype;
             const buf = await part.toBuffer();
-            if (part.file.truncated || buf.byteLength > LIMITS.PDF_MAX_BYTES) {
-              const mb = Math.round(LIMITS.PDF_MAX_BYTES / (1024 * 1024));
-              return sendApiError(reply, 413, "pdf_too_large", `PDF exceeds ${mb} MB limit`);
+            if (part.file.truncated || buf.byteLength > LIMITS.STUDY_FILE_MAX_BYTES) {
+              const mb = Math.round(LIMITS.STUDY_FILE_MAX_BYTES / (1024 * 1024));
+              return sendApiError(reply, 413, "file_too_large", `File exceeds ${mb} MB limit`);
             }
-            pdfBuffer = buf;
+            uploadedBuffer = buf;
           } else {
             rawFields[part.fieldname] = part.value;
           }
@@ -153,18 +170,32 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
         return sendApiError(reply, 400, "validation_failed", "Invalid lesson request fields");
       }
 
-      const sourceError = validateCreateLessonSource(parsedFields.data, pdfBuffer !== null);
+      const sourceError = validateCreateLessonSource(parsedFields.data, uploadedBuffer !== null);
       if (sourceError) {
         return sendApiError(reply, 400, "validation_failed", sourceError);
       }
 
       const lessonId = randomUUID();
       const fields = parsedFields.data;
-      const initialTitle = deriveInitialTitle(fields.prompt, pdfFilename, fields.mode);
+      const byokOverride = resolveByokOverride(rawFields, request.headers);
+      if (byokOverride) {
+        // Ephemeral in-memory handoff only: never written to Postgres or Pino logs.
+        setEphemeralLessonByok(lessonId, byokOverride);
+      }
+      // Drop raw BYOK key reference immediately from rawFields.
+      delete rawFields.byokApiKey;
+      const effectivePrompt =
+        fields.prompt?.trim() || (uploadedBuffer !== null ? defaultPromptForFile(fields.language) : undefined);
+      const initialTitle = deriveInitialTitle(fields.prompt, uploadedFilename, fields.mode);
       const traceMeta = fields.target_slides ? { target_slides: fields.target_slides } : {};
 
       const serveDevFixture = async (
-        source: { kind: "prompt" | "pdf"; bytes?: number },
+        source: {
+          kind: "pdf" | "prompt";
+          file_kind?: "pdf" | "image" | "txt" | "docx" | "pptx";
+          bytes?: number;
+          page_count?: number;
+        },
         userPrompt: string | null,
       ) => {
         try {
@@ -228,7 +259,7 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
       const hasAiChains = app.aiRouter.hasAvailableEntries("strong") && app.aiRouter.hasAvailableEntries("fast");
       if (!hasAiChains && allowDevFixtureFallback) {
         request.log.warn({ ownerId: owner.id }, "lessons.no_ai_chains_dev_fallback");
-        return serveDevFixture({ kind: pdfBuffer ? "pdf" : "prompt" }, fields.prompt ?? null);
+        return serveDevFixture({ kind: uploadedBuffer ? "pdf" : "prompt" }, effectivePrompt ?? null);
       }
 
       // S-24: Durable daily quota check (fail closed on RPC error -> 503, with dev fixture fallback)
@@ -248,7 +279,7 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
           "lessons.bump_usage_failed",
         );
         if (allowDevFixtureFallback) {
-          return serveDevFixture({ kind: pdfBuffer ? "pdf" : "prompt" }, fields.prompt ?? null);
+          return serveDevFixture({ kind: uploadedBuffer ? "pdf" : "prompt" }, effectivePrompt ?? null);
         }
         return sendApiError(reply, 503, "capacity", "Quota service unavailable", true);
       }
@@ -296,11 +327,11 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
         });
       }
 
-      // PDF lesson
-      if (pdfBuffer !== null) {
-        let pdfSha256: string;
+      // Uploaded study file lesson (PDF, Image, TXT, DOCX, PPTX)
+      if (uploadedBuffer !== null) {
+        let fileKind: "pdf" | "image" | "txt" | "docx" | "pptx";
         try {
-          pdfSha256 = validatePdf(pdfBuffer).sha256;
+          fileKind = detectStudyFileKind(uploadedBuffer, uploadedFilename, uploadedMime);
         } catch (err) {
           if (isAppError(err)) {
             return sendApiError(reply, err.status, err.code, err.message, err.retryable);
@@ -308,33 +339,182 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
           throw err;
         }
 
-        try {
-          const storagePath = `${lessonId}/source.pdf`; // S-06: never use user filename
-          await app.lessonStore.uploadPdf(storagePath, pdfBuffer);
+        // PDF: keep existing isolated worker_threads PDF + Vision OCR pipeline intact.
+        if (fileKind === "pdf") {
+          let pdfSha256: string;
+          try {
+            pdfSha256 = validatePdf(uploadedBuffer).sha256;
+          } catch (err) {
+            if (isAppError(err)) {
+              return sendApiError(reply, err.status, err.code, err.message, err.retryable);
+            }
+            throw err;
+          }
 
+          try {
+            const storagePath = `${lessonId}/source.pdf`; // S-06: never use user filename
+            await app.lessonStore.uploadPdf(storagePath, uploadedBuffer);
+
+            await app.lessonStore.createLesson({
+              id: lessonId,
+              owner_id: owner.id,
+              mode: fields.mode,
+              language: fields.language,
+              title: initialTitle,
+              source_kind: "pdf",
+              user_prompt: effectivePrompt ?? null,
+              illustrations: fields.illustrations,
+              pdf_storage_path: storagePath,
+              pdf_sha256: pdfSha256,
+              pdf_page_count: 1,
+              model_trace: { ...traceMeta, file_kind: "pdf" },
+            });
+          } catch (pdfStoreErr) {
+            if (allowDevFixtureFallback) {
+              request.log.error(
+                { err: pdfStoreErr instanceof Error ? pdfStoreErr.message : pdfStoreErr, ownerId: owner.id },
+                "lessons.pdf_store_failed_dev_fallback",
+              );
+              return serveDevFixture(
+                { kind: "pdf", file_kind: "pdf", bytes: uploadedBuffer.byteLength },
+                effectivePrompt ?? null,
+              );
+            }
+            throw pdfStoreErr;
+          }
+
+          return reply.code(201).send({
+            lesson_id: lessonId,
+            status: "queued" as const,
+            stream_path: `/v1/lessons/${lessonId}/stream`,
+            source: {
+              kind: "pdf" as const,
+              file_kind: "pdf" as const,
+              bytes: uploadedBuffer.byteLength,
+            },
+          });
+        }
+
+        // Image (JPG/PNG/WebP): validate & normalize to PNG under INGEST_CONCURRENCY=1, store in lesson-pdfs bucket, OCR inside lesson-runner.
+        if (fileKind === "image") {
+          let imgSha256: string;
+          let png: Buffer;
+          const imgBytes = uploadedBuffer.byteLength;
+          try {
+            const norm = await runWithIngestSlot(() => normalizeStudyImage(uploadedBuffer!));
+            imgSha256 = norm.sha256;
+            png = norm.png;
+            uploadedBuffer = null; // release raw upload buffer immediately (512 MB safe)
+          } catch (err) {
+            uploadedBuffer = null;
+            if (isAppError(err)) {
+              return sendApiError(reply, err.status, err.code, err.message, err.retryable);
+            }
+            throw err;
+          }
+
+          try {
+            const storagePath = `${lessonId}/source.png`;
+            await app.lessonStore.uploadPng(storagePath, png);
+
+            await app.lessonStore.createLesson({
+              id: lessonId,
+              owner_id: owner.id,
+              mode: fields.mode,
+              language: fields.language,
+              title: initialTitle,
+              source_kind: "prompt",
+              user_prompt: effectivePrompt ?? null,
+              illustrations: fields.illustrations,
+              pdf_storage_path: storagePath,
+              pdf_sha256: imgSha256,
+              pdf_page_count: 1,
+              model_trace: { ...traceMeta, file_kind: "image" },
+            });
+          } catch (imgStoreErr) {
+            if (allowDevFixtureFallback) {
+              request.log.error(
+                { err: imgStoreErr instanceof Error ? imgStoreErr.message : imgStoreErr, ownerId: owner.id },
+                "lessons.image_store_failed_dev_fallback",
+              );
+              return serveDevFixture(
+                { kind: "prompt", file_kind: "image", bytes: imgBytes, page_count: 1 },
+                effectivePrompt ?? null,
+              );
+            }
+            throw imgStoreErr;
+          }
+
+          return reply.code(201).send({
+            lesson_id: lessonId,
+            status: "queued" as const,
+            stream_path: `/v1/lessons/${lessonId}/stream`,
+            source: {
+              kind: "prompt" as const,
+              file_kind: "image" as const,
+              page_count: 1,
+              bytes: imgBytes,
+            },
+          });
+        }
+
+        // TXT / DOCX / PPTX: safe in-memory extraction under INGEST_CONCURRENCY=1 + sanitization + chunking.
+        let extracted;
+        const rawBytesLen = uploadedBuffer.byteLength;
+        try {
+          extracted = await runWithIngestSlot(async () =>
+            extractStudyFileText(fileKind, uploadedBuffer!, maxPagesFor(owner.isAnonymous)),
+          );
+          uploadedBuffer = null; // release raw archive/file buffer immediately (512 MB safe)
+        } catch (err) {
+          uploadedBuffer = null;
+          if (isAppError(err)) {
+            return sendApiError(reply, err.status, err.code, err.message, err.retryable);
+          }
+          throw err;
+        }
+
+        try {
           await app.lessonStore.createLesson({
             id: lessonId,
             owner_id: owner.id,
             mode: fields.mode,
             language: fields.language,
             title: initialTitle,
-            source_kind: "pdf",
-            user_prompt: fields.prompt ?? null,
+            source_kind: "prompt",
+            user_prompt: effectivePrompt ?? null,
             illustrations: fields.illustrations,
-            pdf_storage_path: storagePath,
-            pdf_sha256: pdfSha256,
-            pdf_page_count: 1,
-            model_trace: traceMeta,
+            pdf_sha256: extracted.sha256,
+            pdf_page_count: extracted.pageCount,
+            model_trace: {
+              ...traceMeta,
+              file_kind: fileKind,
+              injection_suspected: extracted.injectionSuspected,
+            },
           });
-        } catch (pdfStoreErr) {
+          const chunks = chunkPages(extracted.pages.map((p) => ({ page: p.page, text: p.text }))).map((c) => ({
+            ...c,
+            source: "text_layer" as const,
+            ocrConfidence: null,
+          }));
+          await storeChunks(admin, { lessonId, ownerId: owner.id, chunks, vectors: null });
+        } catch (fileStoreErr) {
           if (allowDevFixtureFallback) {
             request.log.error(
-              { err: pdfStoreErr instanceof Error ? pdfStoreErr.message : pdfStoreErr, ownerId: owner.id },
-              "lessons.pdf_store_failed_dev_fallback",
+              { err: fileStoreErr instanceof Error ? fileStoreErr.message : fileStoreErr, ownerId: owner.id },
+              "lessons.study_file_store_failed_dev_fallback",
             );
-            return serveDevFixture({ kind: "pdf", bytes: pdfBuffer.byteLength }, fields.prompt ?? null);
+            return serveDevFixture(
+              {
+                kind: "prompt",
+                file_kind: fileKind,
+                bytes: rawBytesLen,
+                page_count: extracted.pageCount,
+              },
+              effectivePrompt ?? null,
+            );
           }
-          throw pdfStoreErr;
+          throw fileStoreErr;
         }
 
         return reply.code(201).send({
@@ -342,8 +522,10 @@ export const lessonsRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
           status: "queued" as const,
           stream_path: `/v1/lessons/${lessonId}/stream`,
           source: {
-            kind: "pdf" as const,
-            bytes: pdfBuffer.byteLength,
+            kind: "prompt" as const,
+            file_kind: fileKind,
+            page_count: extracted.pageCount,
+            bytes: rawBytesLen,
           },
         });
       }

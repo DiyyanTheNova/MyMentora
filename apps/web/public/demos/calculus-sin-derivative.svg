@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" fill="none">
+  <rect width="360" height="200" rx="14" fill="#FAF7F2"/>
+  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#E8E2D8" stroke-width="1.5"/>
+  <!-- Axes -->
+  <line x1="36" y1="98" x2="324" y2="98" stroke="#646A78" stroke-width="1.6"/>
+  <line x1="180" y1="26" x2="180" y2="162" stroke="#646A78" stroke-width="1.6"/>
+  <!-- sin(x) coral wave -->
+  <path d="M40 98 C75 18 110 18 145 98 S215 178 250 98 S305 18 320 58" stroke="#D9534F" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  <!-- cos(x) emerald wave -->
+  <path d="M40 42 C75 42 110 156 145 156 S215 42 250 42 S305 120 320 142" stroke="#1E8E5A" stroke-width="2.4" stroke-dasharray="6 4" fill="none" stroke-linecap="round"/>
+  <!-- Highlight pills -->
+  <rect x="44" y="20" width="68" height="22" rx="11" fill="#D9534F"/>
+  <text x="78" y="35" text-anchor="middle" font-family="Georgia,serif" font-size="11.5" font-weight="700" fill="#FFFFFF">sin(x)</text>
+  <rect x="248" y="20" width="68" height="22" rx="11" fill="#1E8E5A"/>
+  <text x="282" y="35" text-anchor="middle" font-family="Georgia,serif" font-size="11.5" font-weight="700" fill="#FFFFFF">cos(x)</text>
+  <text x="180" y="182" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="700" fill="#141722">d/dx sin(x) = cos(x)</text>
+</svg>

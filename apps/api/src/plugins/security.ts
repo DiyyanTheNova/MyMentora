@@ -21,8 +21,8 @@ export const securityPlugin = fp<{ env: Env }>(async (app, { env }) => {
   await app.register(cors, {
     origin: [env.WEB_ORIGIN],
     methods: ["GET", "POST", "OPTIONS"],
-    allowedHeaders: ["Authorization", "Content-Type", "Last-Event-ID"],
-    exposedHeaders: ["X-Request-Id", "X-Audio-Duration-Ms"],
+    allowedHeaders: ["Authorization", "Content-Type", "Last-Event-ID", "X-Byok-Provider", "X-Byok-Model", "X-Byok-Key"],
+    exposedHeaders: ["X-Request-Id", "X-Audio-Duration-Ms", "Retry-After"],
     credentials: false,
     maxAge: 600,
   });

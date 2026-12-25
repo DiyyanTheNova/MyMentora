@@ -4,6 +4,7 @@ import {
   LIMITS,
   QaAnswerMetaSchema,
   QaRequestMetaSchema,
+  resolveDemoSlug,
   resolveSampleMode,
   UuidSchema,
   type QaAnswerMeta,
@@ -11,11 +12,12 @@ import {
   type Step,
 } from "@tutor/shared";
 import type { Env } from "../config/env";
-import { getGoldenLessonBundle } from "../fixtures";
+import { getDemoLessonBundle, getGoldenLessonBundle } from "../fixtures";
 import { RawSse } from "../lib/sse-writer";
 import { inspectPng, reencodePng } from "../lib/png-validate";
 import { providerErrorCode, sendError, sseErrorData } from "../lib/respond-error";
 import { chargeUsage } from "../lib/usage";
+import { createByokRouter, resolveByokOverride } from "../services/ai/byok";
 import { describeBoardUpTo, inspectCircle, type CircleFindings } from "../services/ai/circle-inspect";
 import { ProviderError } from "../services/ai/provider";
 import { retrieveForQa } from "../services/ai/qa-ports";
@@ -116,6 +118,11 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
       const input = await readQaInput(request);
       if (input.tooLarge) return sendError(reply, request, "image_invalid", 413);
 
+      const byok = resolveByokOverride(input.metaRaw, request.headers);
+      if (input.metaRaw && typeof input.metaRaw === "object") {
+        delete (input.metaRaw as Record<string, unknown>).byokApiKey;
+      }
+
       const parsed = QaRequestMetaSchema.safeParse(input.metaRaw);
       if (!parsed.success) return sendError(reply, request, "validation_failed");
       const meta = parsed.data;
@@ -162,14 +169,17 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
 
       if (!lesson && sampleMode) {
         isSample = true;
-        const bundle = getGoldenLessonBundle({
-          lessonId: meta.lesson_id,
-          mode: sampleMode,
-          language: meta.language,
-        });
+        const demoSlug = resolveDemoSlug(meta.lesson_id);
+        const bundle = demoSlug
+          ? getDemoLessonBundle({ slug: demoSlug, lessonId: meta.lesson_id })
+          : getGoldenLessonBundle({
+              lessonId: meta.lesson_id,
+              mode: sampleMode,
+              language: meta.language,
+            });
         lesson = {
           id: meta.lesson_id,
-          mode: sampleMode,
+          mode: bundle.protocol.mode,
           language: bundle.protocol.language,
           sourceKind: "prompt",
           sourceLessonId: null,
@@ -177,7 +187,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
         };
         samplePriv = {
           notes: bundle.notes,
-          socraticState: getSampleSocraticState(owner.id, sampleMode),
+          socraticState: getSampleSocraticState(owner.id, bundle.protocol.mode),
         };
       }
 
@@ -275,6 +285,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
 
       try {
         const signal = sse.abort.signal;
+        const qaRouter = byok ? createByokRouter(app.aiRouter, byok, request.log) : app.aiRouter;
 
         // Vision first (R3), on the vision chain; any failure degrades to a text-only turn.
         const board = describeBoardUpTo(lesson.protocol, meta.pointer);
@@ -282,7 +293,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
         const visionEntries: string[] = [];
         if (png) {
           const seen = await inspectCircle({
-            router: app.aiRouter,
+            router: qaRouter,
             logger: request.log,
             png,
             question: meta.question_text ?? "",
@@ -355,7 +366,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
 
         try {
           for await (const ev of streamQaAnswer({
-            router: app.aiRouter,
+            router: qaRouter,
             logger: request.log,
             mode: lesson.mode,
             language: meta.language,
@@ -384,7 +395,12 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
             }
           }
         } catch (aiErr) {
-          if ((allowDevFallback || isSample) && steps.length === 0) {
+          const isByokErr =
+            byok !== null &&
+            aiErr instanceof ProviderError &&
+            ((aiErr.kind === "bad_request" && (aiErr.status === 401 || aiErr.status === 403)) ||
+              aiErr.kind === "rate_limited");
+          if ((allowDevFallback || isSample) && steps.length === 0 && !isByokErr) {
             const fallbackSpeech =
               meta.language === "bn"
                 ? `এই ধাপের মূল ধারণা: ${pointerStep.speech_text}`
@@ -476,7 +492,20 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
         sse.send({ event: "qa.done", data: { request_id: meta.request_id, meta: answerMeta } });
       } catch (err) {
         if (!sse.abort.signal.aborted) {
-          const code = providerErrorCode(err);
+          const isByokAuthErr =
+            byok !== null &&
+            err instanceof ProviderError &&
+            err.kind === "bad_request" &&
+            (err.status === 401 || err.status === 403);
+          const isByokQuotaErr =
+            byok !== null &&
+            err instanceof ProviderError &&
+            err.kind === "rate_limited";
+          const code = isByokAuthErr
+            ? "unauthorized"
+            : isByokQuotaErr
+              ? "quota_exceeded"
+              : providerErrorCode(err);
           const detail = err instanceof Error ? err.message : String(err);
           console.error(`[QA FAIL] code=${code} lessonId=${lesson.id} err=${detail}`);
           request.log.warn({ code, detail }, "qa.failed");

@@ -25,7 +25,7 @@ export const BOARD_STRINGS = {
   "dock.play": "Play",
   "dock.pause": "Pause",
   "dock.raise": "Raise hand",
-  "dock.raiseSoon": "Raise Hand arrives with live answers in the next module.",
+  "dock.raiseSoon": "Raise your hand anytime to ask a question.",
   "mode.topic_explainer": "Explainer",
   "mode.socratic_helper": "Socratic helper",
   "mode.exam_prep": "Exam prep",

@@ -6,10 +6,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { KeepLessonModal } from "@/components/notebooks/KeepLessonModal";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
+import { UiSoundToggle } from "@/components/ui/UiSoundToggle";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { deleteLesson } from "@/lib/api-client";
 import { getSupabase } from "@/lib/auth-token";
+import { mapApiError, mapAuthDiagnostic, type MappedApiError } from "@/lib/errors/map-api-error";
 import type { StringKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 
@@ -71,8 +74,8 @@ const SHELF_LABEL_KEYS: Record<ShelfKind, StringKey> = {
 };
 
 export function NotebookShelf() {
-  const { t, tr } = useLocale();
-  const { user, isAnonymous, loading: authLoading } = useAuthSession();
+  const { locale, t, tr } = useLocale();
+  const { user, isAnonymous, loading: authLoading, authErrorStatus, retrySession } = useAuthSession();
   const [notebooks, setNotebooks] = useState<NotebookRow[]>([]);
   const [guestLessonMap, setGuestLessonMap] = useState<Record<string, string>>({});
   const [lessons, setLessons] = useState<LessonRow[]>([]);
@@ -83,6 +86,7 @@ export function NotebookShelf() {
   const [showNewShelf, setShowNewShelf] = useState(false);
   const [newSubject, setNewSubject] = useState("");
   const [shelfFeedback, setShelfFeedback] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<unknown>(null);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
   const [showIncomplete, setShowIncomplete] = useState(false);
   const [modalOpen, setModalOpen] = useState(true);
@@ -93,6 +97,12 @@ export function NotebookShelf() {
       return;
     }
     setLoading(true);
+    setActionError(null);
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setActionError("error.offline");
+      setLoading(false);
+      return;
+    }
     const supabase = getSupabase();
     const guestCache = loadGuestShelfCache();
 
@@ -111,7 +121,11 @@ export function NotebookShelf() {
     }
     setNotebooks(mergedNotebooks);
     setGuestLessonMap(guestCache.lessonMap);
-    if (!lsRes.error && lsRes.data) setLessons(lsRes.data as LessonRow[]);
+    if (!lsRes.error && lsRes.data) {
+      setLessons(lsRes.data as LessonRow[]);
+    } else if (lsRes.error) {
+      setActionError(lsRes.error);
+    }
     setLoading(false);
   }, [user]);
 
@@ -199,6 +213,7 @@ export function NotebookShelf() {
     }
 
     setShelfFeedback(t("notebooks.shelfError"));
+    setActionError(error ?? "notebooks.shelfError");
   };
 
   const assignLessonShelf = async (
@@ -270,11 +285,13 @@ export function NotebookShelf() {
   const onDeleteLesson = async (lessonId: string) => {
     setMenuOpenId(null);
     setShelfFeedback(null);
+    setActionError(null);
     try {
       await deleteLesson(lessonId);
-    } catch {
+    } catch (apiErr) {
       const { error } = await getSupabase().from("lessons").delete().eq("id", lessonId);
       if (error) {
+        setActionError(apiErr);
         setShelfFeedback(t("notebooks.deleteError"));
         return;
       }
@@ -307,6 +324,12 @@ export function NotebookShelf() {
   const customShelves = useMemo(() => notebooks.filter((n) => n.shelf === "custom"), [notebooks]);
   const readyCount = useMemo(() => lessons.filter((l) => l.status === "ready").length, [lessons]);
   const showShelves = readyCount > 0 || customShelves.length > 0;
+  const mappedError: MappedApiError | null =
+    actionError !== null
+      ? mapApiError(actionError, locale, { authErrorStatus })
+      : authErrorStatus !== null
+        ? mapAuthDiagnostic(authErrorStatus, locale)
+        : null;
 
   return (
     <div className="min-h-dvh w-full bg-card text-ink antialiased">
@@ -318,6 +341,7 @@ export function NotebookShelf() {
           </Link>
 
           <div className="flex items-center gap-3">
+            <UiSoundToggle />
             <LocaleSwitcher />
 
             <Link
@@ -536,6 +560,22 @@ export function NotebookShelf() {
                   </div>
                 )}
               </div>
+
+              {mappedError && (
+                <ErrorBanner
+                  error={mappedError}
+                  onRetrySession={
+                    mappedError.showRetrySession
+                      ? () => {
+                          void retrySession().then((ok) => {
+                            if (ok) void loadData();
+                          });
+                        }
+                      : undefined
+                  }
+                  onRetry={mappedError.retryable && !mappedError.showRetrySession ? () => void loadData() : undefined}
+                />
+              )}
 
               {incompleteCount > 0 && (
                 <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-ink/15 bg-paper px-3.5 py-2 text-xs">

@@ -2,6 +2,7 @@
 "use client";
 import { useState } from "react";
 import { TOKENS } from "@tutor/shared";
+import { playUiSound } from "../../../lib/audio/ui-sounds";
 import type { ActionOf } from "../../../lib/layout/action-types";
 import { FONT_HAND, FONT_UI } from "../../../lib/board-style";
 import { useLocale } from "../../../lib/i18n/LocaleProvider";
@@ -49,7 +50,14 @@ export function DiagnosticQuiz({
                       role="radio"
                       aria-checked={isChosen}
                       disabled={chosen !== undefined}
-                      onClick={() => setAnswers((prev) => new Map(prev).set(q.id, c.id))}
+                      onClick={() => {
+                        setAnswers((prev) => new Map(prev).set(q.id, c.id));
+                        if (c.id === q.correct_choice_id) {
+                          playUiSound("chime", { fromUserGesture: true });
+                        } else {
+                          playUiSound("click", { fromUserGesture: true });
+                        }
+                      }}
                       className="min-h-11 rounded-xl border px-3 text-left text-base outline-current focus-visible:outline-2 focus-visible:outline-offset-2"
                       style={{
                         borderColor: isRight ? TOKENS.emerald : isWrong ? TOKENS.coral : TOKENS.border,

@@ -9,6 +9,19 @@ export { GOLDEN_EXAM_PREP } from "./golden-exam-prep";
 export { GOLDEN_SOCRATIC_HELPER } from "./golden-socratic-helper";
 export { GOLDEN_TOPIC_EXPLAINER } from "./golden-topic-explainer";
 export { SAMPLE_LESSONS, type SampleQuestion } from "./samples";
+export {
+  ALL_DEMO_ENTRIES,
+  DEMO_CATALOG,
+  DEMO_LESSONS,
+  DEMO_SLUG_VALUES,
+  DemoSlugSchema,
+  getDemoLesson,
+  resolveDemoSlug,
+  type DemoCatalogItem,
+  type DemoCategory,
+  type DemoLessonEntry,
+  type DemoSlug,
+} from "./demos/index";
 
 export const GOLDEN_LESSONS: Record<Mode, PublicLessonProtocol> = {
   topic_explainer: GOLDEN_TOPIC_EXPLAINER,

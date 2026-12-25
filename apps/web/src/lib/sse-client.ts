@@ -2,6 +2,7 @@
 // D13: SSE over fetch + ReadableStream (not EventSource) so Authorization + POST bodies work.
 import { SseEventSchema, type SseEvent } from "@tutor/shared";
 import { ApiClientError, authedFetch, buildQaRequest } from "./api-client";
+import { getActiveByokBodyFields } from "./byok-store";
 import { createFrameParser } from "./sse-frames";
 
 export { createFrameParser } from "./sse-frames";
@@ -115,6 +116,22 @@ export function streamQa(
   onEvent: (e: SseEvent) => void,
   signal: AbortSignal,
 ): Promise<void> {
+  const byok = getActiveByokBodyFields();
+  const hasByok = Boolean(byok.byokProvider && byok.byokModel && byok.byokApiKey);
   const { body, headers } = buildQaRequest(rawMeta, snapshot);
-  return readSse({ path: "/v1/qa", method: "POST", body, headers }, (e) => onEvent(e), signal);
+
+  let finalBody: BodyInit = body;
+  if (hasByok) {
+    if (body instanceof FormData) {
+      const metaStr = body.get("meta");
+      if (typeof metaStr === "string") {
+        body.set("meta", JSON.stringify({ ...(JSON.parse(metaStr) as Record<string, unknown>), ...byok }));
+      }
+      finalBody = body;
+    } else if (typeof body === "string") {
+      finalBody = JSON.stringify({ ...(JSON.parse(body) as Record<string, unknown>), ...byok });
+    }
+  }
+
+  return readSse({ path: "/v1/qa", method: "POST", body: finalBody, headers }, (e) => onEvent(e), signal);
 }

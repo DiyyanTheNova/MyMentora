@@ -1,7 +1,7 @@
 // ---- Path: /apps/api/src/routes/tts.ts ----
 import type { FastifyPluginAsync } from "fastify";
 import type { ZodTypeProvider } from "fastify-type-provider-zod";
-import { resolveSampleMode, TtsRequestSchema, UuidSchema } from "@tutor/shared";
+import { resolveDemoSlug, resolveSampleMode, TtsRequestSchema, UuidSchema } from "@tutor/shared";
 import type { Env } from "../config/env";
 import { providerErrorCode, sendError } from "../lib/respond-error";
 import { chargeUsage } from "../lib/usage";
@@ -77,9 +77,10 @@ export const ttsRoutes: FastifyPluginAsync<TtsRoutesOptions> = async (app, { tts
       } else {
         const sampleMode = resolveSampleMode(body.lesson_id);
         if (!sampleMode) return sendError(reply, request, "not_found");
+        const demoSlug = resolveDemoSlug(body.lesson_id);
         const qaSteps =
           body.ref.kind === "qa" ? getSampleQaSteps(owner.id, body.ref.request_id) : undefined;
-        text = resolveFixtureTtsText(sampleMode, body, qaSteps);
+        text = resolveFixtureTtsText(sampleMode, body, qaSteps, demoSlug);
       }
       if (!text) return sendError(reply, request, "not_found");
 

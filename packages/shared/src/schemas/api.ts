@@ -1,6 +1,7 @@
 // ---- Path: /packages/shared/src/schemas/api.ts ----
 import { z } from "zod";
 import { LIMITS } from "../constants";
+import { DEMO_LESSONS, DEMO_SLUG_VALUES, resolveDemoSlug } from "../fixtures/demos/index";
 import { BridgeKeySchema, LanguageSchema, ModeSchema, PdfPageSchema, PlaybackPointerSchema, UuidSchema } from "./common";
 import { PublicLessonProtocolSchema, SlideSchema, StepSchema } from "./lesson-protocol";
 import { GeminiVoicePresetSchema } from "./voice";
@@ -11,6 +12,7 @@ export const ErrorCodeSchema = z.enum([
   "validation_failed", "unauthorized", "forbidden", "not_found", "conflict",
   "pdf_invalid", "pdf_too_large", "pdf_too_many_pages", "pdf_encrypted", "pdf_unsafe",
   "image_invalid", "audio_invalid",
+  "file_unsupported", "file_invalid", "file_too_large",
   "rate_limited", "quota_exceeded", "capacity",
   "ai_unavailable", "ai_invalid_output", "generation_failed",
 ]);
@@ -60,12 +62,16 @@ export function validateCreateLessonSource(f: CreateLessonFields, hasPdf: boolea
   return null;
 }
 
+export const StudyFileKindSchema = z.enum(["pdf", "image", "txt", "docx", "pptx"]);
+export type StudyFileKind = z.infer<typeof StudyFileKindSchema>;
+
 export const CreateLessonResponseSchema = z.object({
   lesson_id: UuidSchema,
   status: LessonStatusSchema,
   stream_path: z.string().startsWith("/v1/lessons/"),
   source: z.object({
     kind: z.enum(["pdf", "prompt"]),
+    file_kind: StudyFileKindSchema.optional(),
     page_count: z.number().int().optional(),
     scanned_pages_estimate: z.number().int().optional(),
     bytes: z.number().int().optional(),
@@ -142,6 +148,7 @@ export const SAMPLE_SLUG_VALUES = [
   "sky",
   "right_triangle",
   "triangle",
+  ...DEMO_SLUG_VALUES,
 ] as const;
 
 export const SampleSlugSchema = z.enum(SAMPLE_SLUG_VALUES);
@@ -163,8 +170,10 @@ const SAMPLE_MODE_MAP: Record<string, z.infer<typeof ModeSchema>> = {
   "00000000-0000-4000-8000-000000000003": "exam_prep",
 };
 
-/** Maps built-in Sample Lesson slugs, mode slugs, or fixture UUIDs to their canonical Mode (null for user UUIDs). */
+/** Maps built-in Sample Lesson slugs, 15 demo slugs, mode slugs, or fixture UUIDs to their canonical Mode (null for user UUIDs). */
 export function resolveSampleMode(lessonId: string): z.infer<typeof ModeSchema> | null {
+  const demo = resolveDemoSlug(lessonId);
+  if (demo) return DEMO_LESSONS[demo].meta.mode;
   return SAMPLE_MODE_MAP[lessonId] ?? null;
 }
 

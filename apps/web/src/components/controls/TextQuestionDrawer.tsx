@@ -5,6 +5,7 @@ import { motion, useReducedMotion } from "framer-motion";
 import { ArrowUp, Hand, Languages, PenLine, Radio, Send } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { getCapabilities, startLiveVoiceSession } from "../../lib/api-client";
+import { useAuthSession } from "../../hooks/useAuthSession";
 import { useVoiceCommands } from "../../hooks/useVoiceCommands";
 import type { StringKey } from "../../lib/i18n";
 import { useLocale } from "../../lib/i18n/LocaleProvider";
@@ -22,6 +23,7 @@ import { VoiceCommandBadge } from "./VoiceCommandBadge";
  */
 export function TextQuestionDrawer({ variant }: { variant: "rail" | "sheet" }) {
   const p = usePlayer();
+  const { sessionReady } = useAuthSession({ autoGuest: true });
   const cmd = useVoiceCommands();
   const { t, tr } = useLocale();
   const reduce = useReducedMotion();
@@ -32,6 +34,7 @@ export function TextQuestionDrawer({ variant }: { variant: "rail" | "sheet" }) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
+    if (!sessionReady) return;
     if (variant === "sheet" && !qa.panelOpen) return;
     let active = true;
     void getCapabilities()
@@ -44,7 +47,7 @@ export function TextQuestionDrawer({ variant }: { variant: "rail" | "sheet" }) {
     return () => {
       active = false;
     };
-  }, [qa.panelOpen, variant]);
+  }, [sessionReady, qa.panelOpen, variant]);
 
   // Auto-size the unified composer textarea cleanly (1–4 lines).
   useEffect(() => {

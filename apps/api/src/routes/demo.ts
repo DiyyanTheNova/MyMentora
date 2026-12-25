@@ -6,16 +6,18 @@ import { z } from "zod";
 import {
   ApiErrorSchema,
   CreateLessonResponseSchema,
+  DemoSlugSchema,
   LanguageSchema,
   ModeSchema,
+  resolveDemoSlug,
 } from "@tutor/shared";
 import type { Env } from "../config/env";
-import { getGoldenLessonProtocol } from "../fixtures";
+import { getDemoLessonBundle, getGoldenLessonProtocol } from "../fixtures";
 import { AppError } from "../lib/errors";
 import { replayGoldenFixture } from "../services/lessons/fixture-replay";
 
 const DemoParamsSchema = z.object({
-  slug: ModeSchema,
+  slug: z.union([ModeSchema, DemoSlugSchema]),
 });
 
 const DemoQuerySchema = z.object({
@@ -24,14 +26,14 @@ const DemoQuerySchema = z.object({
 
 /**
  * POST /v1/demo/:slug (§2.7 & §2.9)
- * Creates a ready golden fixture lesson with zero AI calls and zero AI quota cost (D20).
+ * Creates a ready golden or 15-demo fixture lesson with zero AI calls and zero AI quota cost (D20).
  */
 export const demoRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env }) => {
   const r = app.withTypeProvider<ZodTypeProvider>();
   r.post(
     "/v1/demo/:slug",
     {
-      config: { rateLimit: { max: 10, timeWindow: "1 minute" } },
+      config: { rateLimit: { max: 20, timeWindow: "1 minute" } },
       schema: {
         params: DemoParamsSchema,
         querystring: DemoQuerySchema,
@@ -47,8 +49,11 @@ export const demoRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
       if (!owner) throw new AppError("unauthorized");
 
       const lessonId = randomUUID();
-      const mode = request.params.slug;
-      const language = request.query.language;
+      const rawSlug = request.params.slug;
+      const demoSlug = resolveDemoSlug(rawSlug);
+      const demoBundle = demoSlug ? getDemoLessonBundle({ slug: demoSlug, lessonId }) : null;
+      const mode = demoBundle ? demoBundle.protocol.mode : (rawSlug as z.infer<typeof ModeSchema>);
+      const language = demoBundle ? demoBundle.protocol.language : request.query.language;
 
       try {
         await app.lessonStore.createLesson({
@@ -56,26 +61,39 @@ export const demoRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
           owner_id: owner.id,
           mode,
           language,
-          status: "queued",
+          title: demoBundle ? demoBundle.protocol.title : "",
+          status: demoBundle ? "ready" : "queued",
           source_kind: "prompt",
-          illustrations: false,
-          model_trace: { fixture: true },
+          illustrations: Boolean(demoBundle),
+          protocol: demoBundle ? demoBundle.protocol : null,
+          model_trace: { fixture: true, ...(demoSlug ? { demo_slug: demoSlug } : {}) },
         });
 
-        await replayGoldenFixture({
-          lessonId,
-          ownerId: owner.id,
-          mode,
-          language,
-          store: app.lessonStore,
-        });
+        if (demoBundle) {
+          await app.lessonStore.saveTeacherNotes({
+            lessonId,
+            ownerId: owner.id,
+            notes: demoBundle.notes,
+            fingerprint: `demo:${demoSlug}`,
+          });
+        } else {
+          await replayGoldenFixture({
+            lessonId,
+            ownerId: owner.id,
+            mode,
+            language,
+            store: app.lessonStore,
+          });
+        }
       } catch (err) {
         if (env.NODE_ENV === "development" && env.DEMO_FIXTURE_FALLBACK) {
           request.log.error(
-            { err: err instanceof Error ? err.message : err, ownerId: owner.id, mode },
+            { err: err instanceof Error ? err.message : err, ownerId: owner.id, slug: rawSlug },
             "demo.db_write_failed_dev_fallback",
           );
-          const protocol = getGoldenLessonProtocol({ lessonId, mode, language });
+          const protocol = demoBundle
+            ? demoBundle.protocol
+            : getGoldenLessonProtocol({ lessonId, mode, language });
           app.lessonStore.saveDevFixtureLesson({
             id: lessonId,
             owner_id: owner.id,

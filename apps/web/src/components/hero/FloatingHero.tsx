@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { useRipple } from "@/components/ripple/WaterRippleProvider";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
+import { UiSoundToggle } from "@/components/ui/UiSoundToggle";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 import { ApiWarmup } from "./ApiWarmup";
@@ -78,6 +79,7 @@ export function FloatingHero() {
         </Link>
 
         <nav aria-label="Primary navigation" className="flex flex-wrap items-center justify-end gap-3">
+          <UiSoundToggle />
           <LocaleSwitcher />
 
           <Link

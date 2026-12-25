@@ -22,7 +22,16 @@ export const SlideHeaderSchema = z.object({
   id: LocalIdSchema,
   title: safeText(80),
   source_pages: z.array(PdfPageSchema).max(LIMITS.MAX_SLIDE_PAGES).default([]),
-  illustration: z.object({ subject: safeText(LIMITS.ILLUSTRATION_SUBJECT_MAX) }).optional(),
+  illustration: z
+    .object({
+      subject: safeText(LIMITS.ILLUSTRATION_SUBJECT_MAX),
+      src: z
+        .string()
+        .regex(/^\/demos\/[a-z0-9-]+\.svg$/, "illustration src must be a local /demos/*.svg path")
+        .optional(),
+      caption: safeText(120).optional(),
+    })
+    .optional(),
 });
 export type SlideHeader = z.infer<typeof SlideHeaderSchema>;
 

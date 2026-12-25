@@ -1,7 +1,7 @@
 // ---- Path: /apps/api/src/services/lessons/resolve-tts-text.ts ----
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import { BRIDGE_PHRASES, goldenFor, LIMITS, type Mode, type TtsRequest } from "@tutor/shared";
+import { BRIDGE_PHRASES, getDemoLesson, goldenFor, LIMITS, type DemoSlug, type Mode, type TtsRequest } from "@tutor/shared";
 import type { LessonRow } from "./access";
 
 const SpokenStepsSchema = z.array(
@@ -45,18 +45,20 @@ export async function resolveTtsText(
   return s ? clamp(s.tts_text ?? s.speech_text) : null;
 }
 
-/** Resolves TTS text for a Sample Lesson (`ModeSchema` slug) strictly from server-owned fixtures or in-memory QA cache. */
+/** Resolves TTS text for a Sample Lesson (`ModeSchema` or 15-demo slug) strictly from server-owned fixtures or in-memory QA cache. */
 export function resolveFixtureTtsText(
   mode: Mode,
   req: TtsRequest,
   sampleQaSteps?: readonly { speech_text: string; tts_text?: string }[] | null,
+  demoSlug?: DemoSlug | null,
 ): string | null {
   const ref = req.ref;
   if (ref.kind === "bridge") {
     return BRIDGE_PHRASES[req.language][ref.key];
   }
   if (ref.kind === "step") {
-    const step = goldenFor(mode).slides[ref.slide_index]?.steps[ref.step_index];
+    const protocol = demoSlug ? getDemoLesson(demoSlug).protocol : goldenFor(mode);
+    const step = protocol.slides[ref.slide_index]?.steps[ref.step_index];
     if (!step) return null;
     return clamp(step.tts_text ?? step.speech_text);
   }

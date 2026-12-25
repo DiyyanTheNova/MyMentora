@@ -49,8 +49,8 @@ export function computePlannerFingerprint(args: {
   userPrompt: string | null;
 }): string {
   const normalizedPrompt = (args.userPrompt ?? "").trim().replace(/\s+/g, " ");
-  const pdfPart = args.sourceKind === "pdf" ? (args.pdfSha256 ?? "") : "";
-  return sha256Hex(`${args.sourceKind}|${args.mode}|${args.language}|${pdfPart}|${normalizedPrompt}`);
+  const filePart = args.pdfSha256 ?? "";
+  return sha256Hex(`${args.sourceKind}|${args.mode}|${args.language}|${filePart}|${normalizedPrompt}`);
 }
 
 export class LessonStore {
@@ -137,6 +137,17 @@ export class LessonStore {
     const admin = this.getAdminClient();
     const { error } = await admin.storage.from("lesson-pdfs").upload(storagePath, bytes, {
       contentType: "application/pdf",
+      upsert: true,
+    });
+    if (error) {
+      throw new Error(`storage_upload_failed: ${error.message}`);
+    }
+  }
+
+  async uploadPng(storagePath: string, bytes: Buffer): Promise<void> {
+    const admin = this.getAdminClient();
+    const { error } = await admin.storage.from("lesson-pdfs").upload(storagePath, bytes, {
+      contentType: "image/png",
       upsert: true,
     });
     if (error) {

@@ -8,6 +8,7 @@ import {
   Highlighter,
   MousePointer2,
   PenTool,
+  Redo2,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -23,7 +24,9 @@ export type BoardToolDockProps = {
   ink: InkColor;
   onInk: (c: InkColor) => void;
   canUndo: boolean;
+  canRedo: boolean;
   onUndo: () => void;
+  onRedo: () => void;
   onClearInk: () => void;
   onCircleAsk: () => void;
 };
@@ -41,7 +44,9 @@ export function BoardToolDock({
   ink,
   onInk,
   canUndo,
+  canRedo,
   onUndo,
+  onRedo,
   onClearInk,
   onCircleAsk,
 }: BoardToolDockProps) {
@@ -54,7 +59,7 @@ export function BoardToolDock({
   return (
     <div
       data-capture-skip=""
-      className="no-print pointer-events-auto absolute left-4 top-1/2 z-30 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full px-1.5 py-2 shadow-lg"
+      className="no-print pointer-events-auto absolute left-4 top-1/2 z-40 flex -translate-y-1/2 flex-col items-center gap-1 rounded-full px-1.5 py-2 shadow-lg"
       style={{ background: TOKENS.card, border: `1px solid ${TOKENS.border}` }}
       role="toolbar"
       aria-label="Whiteboard tools"
@@ -166,6 +171,18 @@ export function BoardToolDock({
         aria-label={t("board.tool.undo")}
       >
         <Undo2 className="size-4" aria-hidden />
+      </button>
+
+      <button
+        type="button"
+        onClick={onRedo}
+        disabled={!canRedo}
+        className={btn}
+        style={{ color: TOKENS.ink }}
+        title={`${t("board.tool.redo")} (Ctrl+Y)`}
+        aria-label={t("board.tool.redo")}
+      >
+        <Redo2 className="size-4" aria-hidden />
       </button>
 
       <button

@@ -7,6 +7,7 @@ import { BrandLogo } from "../brand/BrandLogo";
 import { ActionBar } from "../controls/ActionBar";
 import { TextQuestionDrawer } from "../controls/TextQuestionDrawer";
 import { usePlayer } from "../player/PlayerProvider";
+import { ApiProvidersButton } from "../settings/ApiProvidersButton";
 import { CaptionBar } from "../tutor/CaptionBar";
 import { TutorStatus } from "../tutor/TutorStatus";
 import { BoardStage } from "../whiteboard/BoardStage";
@@ -21,6 +22,7 @@ export function MobileLessonShell() {
       <header className="flex items-center gap-2 px-4 py-2">
         <BrandLogo size="sm" variant="mark" />
         <h1 className="min-w-0 flex-1 truncate text-sm font-semibold">{meta?.title}</h1>
+        <ApiProvidersButton compact />
         <LocaleSwitcher />
         {meta?.fixture && (
           <span className="rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ background: TOKENS.marker }}>{t("player.sample")}</span>

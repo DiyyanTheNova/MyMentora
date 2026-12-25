@@ -18,6 +18,7 @@ import { healthRoutes } from "./routes/health";
 import { lessonsRoutes } from "./routes/lessons";
 import { lessonPagesRoutes } from "./routes/lessons.pages";
 import { liveVoiceRoutes } from "./routes/live-voice";
+import { providersRoutes } from "./routes/providers";
 import { qaRoutes } from "./routes/qa";
 import { sttRoutes } from "./routes/stt";
 import { ttsRoutes } from "./routes/tts";
@@ -46,6 +47,8 @@ export interface AppDeps {
   ttsService?: TtsService | null;
   /** Test seam: replaces `fetch` for the Groq STT call. */
   sttFetch?: typeof fetch;
+  /** Test seam: replaces `fetch` for POST /v1/providers/test pings. */
+  providerTestFetch?: typeof fetch;
 }
 
 declare module "fastify" {
@@ -121,6 +124,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     await v1.register(demoRoutes, { env });
     await v1.register(sttRoutes, deps.sttFetch ? { env, fetchImpl: deps.sttFetch } : { env });
     await v1.register(ttsRoutes, { tts: ttsService, env });
+    await v1.register(providersRoutes, deps.providerTestFetch ? { fetchImpl: deps.providerTestFetch } : {});
     await v1.register(qaRoutes, { env });
     await v1.register(
       liveVoiceRoutes({

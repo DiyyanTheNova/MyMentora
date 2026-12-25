@@ -7,9 +7,13 @@ const EMPTY: ReadonlySet<string> = new Set();
 
 export function useRevealScheduler() {
   const [revealed, setRevealed] = useState<ReadonlySet<string>>(EMPTY);
+  const [stepProgress, setStepProgress] = useState(1);
   const plan = useRef<RevealPlan | null>(null);
 
-  const publish = useCallback(() => setRevealed(plan.current ? new Set(plan.current.shown) : EMPTY), []);
+  const publish = useCallback(() => {
+    setRevealed(plan.current ? new Set(plan.current.shown) : EMPTY);
+    setStepProgress(plan.current ? plan.current.progress : 1);
+  }, []);
 
   const begin = useCallback(
     (key: string, actions: readonly { id: string; at?: number | undefined }[]) => {
@@ -22,9 +26,15 @@ export function useRevealScheduler() {
   const progress = useCallback(
     (key: string, p: number) => {
       const pl = plan.current;
-      if (pl && pl.key === key && advanceReveal(pl, p)) publish();
+      if (!pl || pl.key !== key) return;
+      const prevProgress = pl.progress;
+      const shownChanged = advanceReveal(pl, p);
+      if (shownChanged || pl.progress !== prevProgress) {
+        if (shownChanged) setRevealed(new Set(pl.shown));
+        setStepProgress(pl.progress);
+      }
     },
-    [publish],
+    [],
   );
 
   /** Without a key: flush whatever step is current (used by FLUSH_STEP). */
@@ -39,8 +49,9 @@ export function useRevealScheduler() {
   const reset = useCallback(() => {
     plan.current = null;
     setRevealed(EMPTY);
+    setStepProgress(1);
   }, []);
 
-  return { revealed, begin, progress, flush, reset };
+  return { revealed, stepProgress, begin, progress, flush, reset };
 }
 export type RevealScheduler = ReturnType<typeof useRevealScheduler>;

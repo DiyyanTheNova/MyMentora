@@ -7,8 +7,10 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Composer } from "@/components/composer/Composer";
+import { ApiProvidersButton } from "@/components/settings/ApiProvidersButton";
 import { TutorAvatar, TutorPickerModal } from "@/components/tutor/TutorPickerModal";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
+import { UiSoundToggle } from "@/components/ui/UiSoundToggle";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { getSupabase } from "@/lib/auth-token";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
@@ -142,6 +144,8 @@ export function WorkspaceHome() {
           </div>
 
           <div className="flex items-center gap-2">
+            <ApiProvidersButton />
+            <UiSoundToggle />
             <LocaleSwitcher />
             <Link
               href="/notebooks"

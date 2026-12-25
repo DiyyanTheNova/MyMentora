@@ -18,6 +18,7 @@ export const PrefsSchema = z.object({
   voice: z.string().max(300).default(""),
   kokoroOptIn: z.boolean().default(false),
   voiceCommandsEnabled: z.boolean().default(false),
+  uiSoundsEnabled: z.boolean().default(true),
 });
 export type Prefs = z.infer<typeof PrefsSchema>;
 export const DEFAULT_PREFS: Prefs = PrefsSchema.parse({});

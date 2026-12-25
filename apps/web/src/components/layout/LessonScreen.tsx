@@ -6,9 +6,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useAuthSession } from "../../hooks/useAuthSession";
 import { deleteLesson } from "../../lib/api-client";
 import { getSupabase } from "../../lib/auth-token";
+import { mapApiError } from "../../lib/errors/map-api-error";
 import { useLocale } from "../../lib/i18n/LocaleProvider";
+import { ErrorBanner } from "../ui/ErrorBanner";
 import { usePlayer } from "../player/PlayerProvider";
 import { DesktopLessonShell } from "./DesktopLessonShell";
 import { MobileLessonShell } from "./MobileLessonShell";
@@ -16,7 +19,8 @@ import { MobileLessonShell } from "./MobileLessonShell";
 export function LessonScreen() {
   const router = useRouter();
   const { lessonId, stream } = usePlayer();
-  const { t, tr } = useLocale();
+  const { authErrorStatus, retrySession } = useAuthSession({ autoGuest: true });
+  const { locale, t } = useLocale();
   const [deleting, setDeleting] = useState(false);
   // One shell only: the board's #board-capture-root id must stay unique (R-12).
   const desktop = useMediaQuery("(min-width: 1024px)");
@@ -33,15 +37,30 @@ export function LessonScreen() {
   };
 
   if (stream.status === "error" && stream.slides.length === 0) {
+    const mapped = mapApiError(stream.errorObj ?? stream.errorKey ?? "error.generic", locale, {
+      authErrorStatus: authErrorStatus,
+    });
     return (
       <main
         className="dot-grid flex h-dvh flex-col items-center justify-center p-6 text-center"
         style={{ background: TOKENS.paper, color: TOKENS.ink }}
       >
-        <div className="w-full max-w-md rounded-2xl border-[1.5px] border-ink bg-card p-6 shadow-sm">
-          <p role="alert" className="text-base font-semibold text-ink">
-            {tr(stream.errorKey ?? "error.generic")}
-          </p>
+        <div className="w-full max-w-lg rounded-2xl border-[1.5px] border-ink bg-card p-6 shadow-sm">
+          <ErrorBanner
+            error={mapped}
+            onRetrySession={
+              mapped.showRetrySession
+                ? () => {
+                    void retrySession().then((ok) => {
+                      if (ok) stream.retry();
+                    });
+                  }
+                : undefined
+            }
+            onRetry={stream.canRetry ? stream.retry : undefined}
+            onTrySample={() => router.push("/lesson/topic_explainer")}
+            className="text-left"
+          />
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
             {stream.canRetry && (
               <button

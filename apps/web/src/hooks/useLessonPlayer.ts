@@ -746,11 +746,13 @@ export function useLessonPlayer(
     slides: stream.slides,
     slide,
     revealed: ctx.state === "IDLE" ? undefined : reveal.revealed,
+    stepProgress: ctx.state === "IDLE" ? 1 : reveal.stepProgress,
     sub: {
       open: subViewOpen,
       slide: subSlide,
       stepIndex: Math.max(0, Math.min(qaCursor, qaSteps.length - 1)),
       revealed: qaReveal.revealed,
+      stepProgress: qaReveal.stepProgress,
     },
     caption,
     toolActivities: [...stream.toolActivities, ...qaTools],

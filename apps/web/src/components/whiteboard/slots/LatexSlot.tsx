@@ -16,9 +16,6 @@ export function LatexSlot({ action }: { action: ActionOf<"render_latex"> }) {
     wrap.borderLeft = `4px solid ${TOKENS.emerald}`;
     wrap.padding = "8px 12px";
     wrap.borderRadius = "0 8px 8px 0";
-  } else if (action.style === "problem_setup") {
-    wrap.borderLeft = `4px solid ${TOKENS.coral}`;
-    wrap.paddingLeft = 12;
   }
   const marker: CSSProperties | undefined = action.highlight
     ? { background: `linear-gradient(transparent 55%, ${TOKENS.marker} 55%)` }

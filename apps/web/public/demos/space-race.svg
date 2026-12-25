@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" fill="none">
+  <rect width="360" height="200" rx="14" fill="#FAF7F2"/>
+  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#E8E2D8" stroke-width="1.5"/>
+  <!-- Moon top right -->
+  <circle cx="288" cy="58" r="26" fill="#FFFFFF" stroke="#141722" stroke-width="2.2"/>
+  <circle cx="280" cy="50" r="5" fill="#E8E2D8"/>
+  <circle cx="298" cy="66" r="4" fill="#E8E2D8"/>
+  <!-- Trajectory dashed arc -->
+  <path d="M72 152 Q162 42 260 66" stroke="#1E8E5A" stroke-width="2.4" stroke-dasharray="6 4" fill="none"/>
+  <!-- Milestone stars/dots -->
+  <circle cx="110" cy="116" r="6" fill="#FDE047" stroke="#141722" stroke-width="1.8"/>
+  <text x="108" y="138" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#141722">1957</text>
+  <circle cx="182" cy="72" r="6" fill="#D9534F" stroke="#141722" stroke-width="1.8"/>
+  <text x="182" y="96" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#141722">1961</text>
+  <text x="288" y="106" text-anchor="middle" font-family="sans-serif" font-size="10.5" font-weight="700" fill="#1E8E5A">1969 Moon</text>
+  <!-- Rocket icon -->
+  <g transform="translate(68 134) rotate(-38)">
+    <path d="M0 0 C8 -16 14 -24 20 -26 C26 -24 32 -16 40 0 L34 12 H6 Z" fill="#FFFFFF" stroke="#141722" stroke-width="2" stroke-linejoin="round"/>
+    <path d="M12 -14 C16 -20 20 -24 20 -26 C20 -24 24 -20 28 -14 Z" fill="#D9534F"/>
+    <circle cx="20" cy="-4" r="4" fill="#FDE047" stroke="#141722" stroke-width="1.4"/>
+    <path d="M12 12 L20 26 L28 12 Z" fill="#D9534F"/>
+  </g>
+  <text x="180" y="178" text-anchor="middle" font-family="Georgia,serif" font-size="13" font-weight="700" fill="#141722">Space Race · 1957–1969</text>
+</svg>

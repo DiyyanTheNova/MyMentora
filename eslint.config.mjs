@@ -67,6 +67,7 @@ export default tseslint.config(
       "**/node_modules/**",
       "**/dist/**",
       "**/.next/**",
+      "**/.netlify/**",
       "**/coverage/**",
       "**/*.d.ts",
       "pnpm-lock.yaml",

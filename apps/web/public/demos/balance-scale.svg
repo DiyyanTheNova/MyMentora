@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" fill="none">
+  <rect width="360" height="200" rx="14" fill="#FAF7F2"/>
+  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#E8E2D8" stroke-width="1.5"/>
+  <!-- Fulcrum and Beam -->
+  <polygon points="180,104 164,148 196,148" fill="#FDE047" stroke="#141722" stroke-width="2.2" stroke-linejoin="round"/>
+  <line x1="130" y1="148" x2="230" y2="148" stroke="#141722" stroke-width="3" stroke-linecap="round"/>
+  <line x1="78" y1="98" x2="282" y2="98" stroke="#141722" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="180" cy="98" r="5" fill="#141722"/>
+  <!-- Left Pan: x + 5 -->
+  <line x1="90" y1="98" x2="66" y2="130" stroke="#141722" stroke-width="1.8"/>
+  <line x1="90" y1="98" x2="114" y2="130" stroke="#141722" stroke-width="1.8"/>
+  <path d="M56 130 Q90 144 124 130" stroke="#141722" stroke-width="2.4" fill="#FFFFFF" stroke-linecap="round"/>
+  <rect x="64" y="96" width="26" height="30" rx="5" fill="#D9534F" stroke="#141722" stroke-width="2"/>
+  <text x="77" y="116" text-anchor="middle" font-family="Georgia,serif" font-size="16" font-weight="700" fill="#FFFFFF">x</text>
+  <rect x="94" y="102" width="24" height="24" rx="5" fill="#FDE047" stroke="#141722" stroke-width="2"/>
+  <text x="106" y="119" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="700" fill="#141722">5</text>
+  <!-- Right Pan: 12 -->
+  <line x1="270" y1="98" x2="246" y2="130" stroke="#141722" stroke-width="1.8"/>
+  <line x1="270" y1="98" x2="294" y2="130" stroke="#141722" stroke-width="1.8"/>
+  <path d="M236 130 Q270 144 304 130" stroke="#141722" stroke-width="2.4" fill="#FFFFFF" stroke-linecap="round"/>
+  <rect x="249" y="94" width="42" height="32" rx="6" fill="#1E8E5A" stroke="#141722" stroke-width="2"/>
+  <text x="270" y="116" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#FFFFFF">12</text>
+  <!-- Label -->
+  <rect x="122" y="24" width="116" height="26" rx="13" fill="#FFFFFF" stroke="#141722" stroke-width="1.6"/>
+  <text x="180" y="42" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="700" fill="#141722">x + 5 = 12</text>
+  <text x="180" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#646A78">Subtract 5 from both pans to stay level</text>
+</svg>

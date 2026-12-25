@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocale } from "../../lib/i18n/LocaleProvider";
 import { SpeedControl } from "../controls/SpeedControl";
 import { VoiceModelPicker } from "../controls/VoiceModelPicker";
+import { UiSoundToggle } from "../ui/UiSoundToggle";
 import { usePlayer } from "../player/PlayerProvider";
 
 function ToolIcon({ tool }: { tool: ToolName }) {
@@ -204,6 +205,12 @@ export function TutorStatus() {
               >
                 <SpeedControl />
                 <VoiceModelPicker />
+                <div className="flex items-center justify-between border-t pt-2.5 text-xs" style={{ borderColor: TOKENS.border }}>
+                  <span className="font-semibold" style={{ color: TOKENS.inkMuted }}>
+                    {t("sound.label")}
+                  </span>
+                  <UiSoundToggle />
+                </div>
               </div>
             )}
           </div>

@@ -1,6 +1,6 @@
 // ---- Path: apps/web/test/ink-coords.test.ts ----
 import { describe, expect, it } from "vitest";
-import { clientToInkPointFromRect } from "../src/lib/overlay/ink-coords";
+import { clientToInkPointFromRect, strokeHitsEraser } from "../src/lib/overlay/ink-coords";
 
 describe("clientToInkPointFromRect", () => {
   it("maps clientX/clientY accurately under arbitrary pan, zoom (0.41x, 1x, 1.75x), and CSS container offsets", () => {
@@ -38,5 +38,33 @@ describe("clientToInkPointFromRect", () => {
         10,
       ),
     ).toBeNull();
+  });
+});
+
+describe("strokeHitsEraser", () => {
+  it("erases strokes within 20 / scale radius and ignores farther ones", () => {
+    const scale = 0.5;
+    const radius = 20 / scale; // 40 world px
+    const stroke: Array<[number, number, number]> = [
+      [100, 100, 0.5],
+      [120, 100, 0.5],
+    ];
+    expect(strokeHitsEraser(stroke, 100, 140, 100, 140, radius)).toBe(true); // exactly 40px away
+    expect(strokeHitsEraser(stroke, 100, 140.5, 100, 140.5, radius)).toBe(false); // just outside
+  });
+
+  it("detects hits on long sparse stroke segments between endpoints", () => {
+    const longStroke: Array<[number, number, number]> = [
+      [0, 0, 0.5],
+      [400, 0, 0.5],
+    ];
+    expect(strokeHitsEraser(longStroke, 200, 15, 200, 15, 20)).toBe(true);
+    expect(strokeHitsEraser(longStroke, 200, 25, 200, 25, 20)).toBe(false);
+  });
+
+  it("detects fast eraser sweeps passing across a single-point dot", () => {
+    const dot: Array<[number, number, number]> = [[100, 100, 0.5]];
+    expect(strokeHitsEraser(dot, 0, 95, 200, 95, 20)).toBe(true);
+    expect(strokeHitsEraser(dot, 0, 130, 200, 130, 20)).toBe(false);
   });
 });

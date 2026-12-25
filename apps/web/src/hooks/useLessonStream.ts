@@ -1,8 +1,9 @@
 // ---- Path: apps/web/src/hooks/useLessonStream.ts ----
 "use client";
-import { goldenFor, resolveSampleMode, UuidSchema, type Language, type LessonDetailResponse, type Mode, type PlaybackPointer, type PublicLessonProtocol, type QaHistoryItem, type Slide, type SlideHeader, type SseEvent, type Step, type ToolName } from "@tutor/shared";
+import { getDemoLesson, goldenFor, resolveDemoSlug, resolveSampleMode, UuidSchema, type Language, type LessonDetailResponse, type Mode, type PlaybackPointer, type PublicLessonProtocol, type QaHistoryItem, type Slide, type SlideHeader, type SseEvent, type Step, type ToolName } from "@tutor/shared";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { errorKeyFor, getLesson, retryLesson } from "../lib/api-client";
+import { playUiSound } from "../lib/audio/ui-sounds";
 import { loadResume } from "../lib/session-resume";
 import { connectLessonStream } from "../lib/sse-client";
 
@@ -35,9 +36,11 @@ export function useLessonStream(opts: Opts) {
   const [qaHistory, setQaHistory] = useState<QaHistoryItem[]>([]);
   const [toolActivities, setToolActivities] = useState<Array<{ id: string; tool: ToolName; label: string }>>([]);
   const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [errorObj, setErrorObj] = useState<unknown>(null);
   const [reconnecting, setReconnecting] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const retryRequestedRef = useRef(false);
+  const chimePlayedRef = useRef(false);
 
   const getStep = useCallback((s: number, t: number): Step | undefined => steps.current[s]?.[t], []);
   const retry = useCallback(() => {
@@ -55,6 +58,8 @@ export function useLessonStream(opts: Opts) {
     setQaHistory([]);
     setStatus("loading");
     setErrorKey(null);
+    setErrorObj(null);
+    chimePlayedRef.current = false;
 
     const rebuild = () => {
       const out: Slide[] = [];
@@ -74,12 +79,17 @@ export function useLessonStream(opts: Opts) {
       rebuild();
       cb.current.onStep(si, ti, step);
     };
-    const finish = () => {
+    const finish = (fromLiveStream = false) => {
       setStatus("done");
+      if (fromLiveStream && !chimePlayedRef.current) {
+        chimePlayedRef.current = true;
+        playUiSound("chime");
+      }
       cb.current.onDone(steps.current.map((s) => s.length));
     };
-    const fail = (key: string) => {
+    const fail = (key: string, rawErr: unknown = null) => {
       setErrorKey(key);
+      setErrorObj(rawErr);
       setStatus("error");
     };
 
@@ -115,7 +125,7 @@ export function useLessonStream(opts: Opts) {
           storeStep(e.data.slide_index, e.data.step_index, e.data.step);
           return;
         case "lesson.done":
-          finish();
+          finish(true);
           return;
         case "tool_activity":
           setToolActivities((prev) => {
@@ -130,6 +140,17 @@ export function useLessonStream(opts: Opts) {
           return; // ping, qa.*
       }
     };
+
+    const demoSlug = resolveDemoSlug(lessonId);
+    if (demoSlug) {
+      const demo = getDemoLesson(demoSlug);
+      const base = demo.protocol;
+      const lang: Language = demo.meta.language === "bn" ? "bn" : (opts.demoLang ?? base.language);
+      setMeta({ lessonId, title: base.title, mode: base.mode, language: lang, fixture: true });
+      cb.current.onReady(loadResume(lessonId) ?? { slide_index: 0, step_index: 0 });
+      ingestProtocol(base);
+      return;
+    }
 
     const sampleMode = resolveSampleMode(lessonId);
     if (sampleMode) {
@@ -167,7 +188,7 @@ export function useLessonStream(opts: Opts) {
           onReconnecting: () => setReconnecting(true),
         });
       } catch (e) {
-        if (!ctl.signal.aborted) fail(errorKeyFor(e));
+        if (!ctl.signal.aborted) fail(errorKeyFor(e), e);
       }
     })();
 
@@ -211,6 +232,7 @@ export function useLessonStream(opts: Opts) {
     qaHistory,
     toolActivities,
     errorKey,
+    errorObj,
     reconnecting,
     hasPdf,
     canRetry: UuidSchema.safeParse(opts.lessonId).success,

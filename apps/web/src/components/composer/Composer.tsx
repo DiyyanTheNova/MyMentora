@@ -5,6 +5,8 @@ import {
   CreateLessonFieldsSchema,
   LIMITS,
   validateCreateLessonSource,
+  type DemoCatalogItem,
+  type DemoSlug,
   type Mode,
 } from "@tutor/shared";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -36,11 +38,20 @@ import {
 import { useRipple } from "@/components/ripple/WaterRippleProvider";
 import { useAuthSession } from "@/hooks/useAuthSession";
 import { useComposerVoice } from "@/hooks/useComposerVoice";
-import { compressImageToWebp, createLesson, errorKeyFor, getCapabilities, startDemo } from "@/lib/api-client";
+import {
+  createLesson,
+  getCapabilities,
+  startDemo,
+  type CreateLessonStage,
+} from "@/lib/api-client";
+import { playUiSound } from "@/lib/audio/ui-sounds";
+import { mapApiError, mapAuthDiagnostic, type MappedApiError } from "@/lib/errors/map-api-error";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import type { StringKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 import { cn } from "@/lib/utils/cn";
 import { formatBytes } from "@/lib/utils/format";
+import { DemoLibraryModal } from "./DemoLibraryModal";
 import { SketchPad, type SketchPadHandle } from "./SketchPad";
 
 type InputTab = "type" | "write" | "voice";
@@ -53,57 +64,71 @@ const MODES: ReadonlyArray<{ value: Mode; label: StringKey; desc: StringKey }> =
 ];
 
 const DEMO_CARDS: ReadonlyArray<{
-  key: string;
+  key: DemoSlug;
   mode: Mode;
   promptKey: StringKey;
   tagKey: StringKey;
 }> = [
   {
-    key: "fractions",
+    key: "fractions-adding",
     mode: "topic_explainer",
     promptKey: "workspace.starter.fractions.prompt",
     tagKey: "workspace.starter.fractions.tag",
   },
   {
-    key: "equations",
+    key: "algebra-balance",
     mode: "socratic_helper",
     promptKey: "workspace.starter.equations.prompt",
     tagKey: "workspace.starter.equations.tag",
   },
   {
-    key: "science",
+    key: "science-why-sky-blue",
     mode: "topic_explainer",
     promptKey: "workspace.starter.science.prompt",
     tagKey: "workspace.starter.science.tag",
   },
   {
-    key: "geometry",
+    key: "geometry-triangle-area",
     mode: "exam_prep",
     promptKey: "workspace.starter.geometry.prompt",
     tagKey: "workspace.starter.geometry.tag",
   },
 ];
 
-function checkPdf(f: File): StringKey | null {
-  const nameOk = f.name.toLowerCase().endsWith(".pdf");
-  const typeOk = f.type === "application/pdf";
-  if (!nameOk && !typeOk) return "new.error.notPdf";
+const ACCEPTED_STUDY_EXT = /\.(pdf|txt|docx|pptx|png|jpe?g|webp)$/i;
+const ACCEPTED_STUDY_MIMES = new Set([
+  "application/pdf",
+  "text/plain",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+  "image/png",
+  "image/jpeg",
+  "image/webp",
+]);
+
+function checkStudyFile(f: File): StringKey | null {
+  const nameOk = ACCEPTED_STUDY_EXT.test(f.name);
+  const typeOk = ACCEPTED_STUDY_MIMES.has(f.type.toLowerCase());
+  if (!nameOk && !typeOk) return "new.error.unsupportedFile";
   if (f.size === 0) return "new.error.emptyFile";
-  if (f.size > LIMITS.PDF_MAX_BYTES) return "new.error.tooLarge";
+  if (f.size > LIMITS.STUDY_FILE_MAX_BYTES) return "new.error.fileTooLarge15";
   return null;
+}
+
+function isImageFile(f: File): boolean {
+  return f.type.startsWith("image/") || /\.(png|jpe?g|webp)$/i.test(f.name);
 }
 
 export function Composer() {
   const router = useRouter();
   const reduceMotion = useReducedMotion();
   const { trigger: triggerRipple } = useRipple();
-  const { locale, t, tr } = useLocale();
-  useAuthSession();
+  const { locale, t } = useLocale();
+  const { sessionReady, authErrorStatus, retrySession } = useAuthSession();
 
   const [tab, setTab] = useState<InputTab>("type");
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState<File | null>(null);
-  const [photoBytes, setPhotoBytes] = useState<number | null>(null);
   const [sketchBytes, setSketchBytes] = useState<number | null>(null);
   const [strokeCount, setStrokeCount] = useState(0);
   const [mode, setMode] = useState<Mode>("topic_explainer");
@@ -113,8 +138,11 @@ export function Composer() {
   const [illustrationsAvailable, setIllustrationsAvailable] = useState<boolean | null>(null);
   const [dragging, setDragging] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadStage, setUploadStage] = useState<CreateLessonStage | null>(null);
+  const [uploadPercent, setUploadPercent] = useState(0);
   const [launchingDemo, setLaunchingDemo] = useState<string | null>(null);
-  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [errorObj, setErrorObj] = useState<unknown>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -134,6 +162,7 @@ export function Composer() {
   }, [prompt, tab]);
 
   useEffect(() => {
+    if (!sessionReady) return;
     let active = true;
     void getCapabilities()
       .then((c) => {
@@ -145,16 +174,16 @@ export function Composer() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [sessionReady]);
 
   const voice = useComposerVoice({
     language,
     onTranscript: useCallback((text: string) => {
-      setErrorKey(null);
+      setErrorObj(null);
       setPrompt((prev) => (prev.trim() ? `${prev.trim()} ${text}` : text));
     }, []),
     onError: useCallback((key: string) => {
-      setErrorKey(key);
+      setErrorObj(key);
     }, []),
   });
 
@@ -162,25 +191,21 @@ export function Composer() {
     if (next !== "voice" && voice.state !== "idle") {
       voice.cancel();
     }
-    setErrorKey(null);
+    playUiSound("click", { fromUserGesture: true });
+    setErrorObj(null);
     setTab(next);
   };
 
   const acceptFile = (f: File | undefined) => {
     if (!f) return;
-    setErrorKey(null);
-    if (f.type.startsWith("image/")) {
-      void compressImageToWebp(f, 1024)
-        .then((webp) => setPhotoBytes(webp.size))
-        .catch(() => setErrorKey("new.error.invalid"));
-      return;
-    }
-    const problem = checkPdf(f);
+    setErrorObj(null);
+    const problem = checkStudyFile(f);
     if (problem) {
-      setErrorKey(problem);
+      setErrorObj(problem);
       return;
     }
     setFile(f);
+    playUiSound("pop", { fromUserGesture: true });
   };
 
   const onPickFile = (e: ChangeEvent<HTMLInputElement>) => {
@@ -196,7 +221,13 @@ export function Composer() {
 
   const submitLesson = useCallback(async () => {
     if (submitting || launchingDemo) return;
-    setErrorKey(null);
+    playUiSound("click", { fromUserGesture: true });
+    setErrorObj(null);
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      setErrorObj("error.offline");
+      return;
+    }
 
     if (voice.state === "listening") {
       voice.stop();
@@ -214,7 +245,11 @@ export function Composer() {
       }
     }
 
-    const effectivePrompt = (prompt.trim() || sketchPrompt || "").trim();
+    const effectivePrompt = (
+      prompt.trim() ||
+      sketchPrompt ||
+      (file ? t("new.file.defaultPrompt") : "")
+    ).trim();
     const fields = CreateLessonFieldsSchema.safeParse({
       mode,
       language,
@@ -223,27 +258,34 @@ export function Composer() {
       ...(effectivePrompt ? { prompt: effectivePrompt } : {}),
     });
     if (!fields.success) {
-      setErrorKey("new.error.invalid");
+      setErrorObj("new.error.invalid");
       return;
     }
     if (validateCreateLessonSource(fields.data, file !== null) !== null) {
-      setErrorKey("new.error.needSource");
+      setErrorObj("new.error.needSource");
       return;
     }
 
     setSubmitting(true);
+    setUploadStage(file ? "uploading" : "preparing");
+    setUploadPercent(file ? 0 : 40);
     try {
-      const res = await createLesson(fields.data, file);
+      const res = await createLesson(fields.data, file, undefined, (stage, percent) => {
+        setUploadStage(stage);
+        setUploadPercent(percent);
+      });
       setPrompt("");
       setFile(null);
-      setPhotoBytes(null);
       setSketchBytes(null);
       setStrokeCount(0);
       if (fileInputRef.current) fileInputRef.current.value = "";
       triggerRipple({ reason: "lesson_start" });
       router.push(`/lesson/${res.lesson_id}`);
     } catch (err) {
-      setErrorKey(errorKeyFor(err));
+      // Preserve user's prompt, attached file, and selected settings on error.
+      setErrorObj(err);
+      setUploadStage(null);
+      setUploadPercent(0);
       setSubmitting(false);
     }
   }, [submitting, launchingDemo, voice, tab, prompt, mode, targetSlides, language, illustrations, file, t, triggerRipple, router]);
@@ -260,22 +302,38 @@ export function Composer() {
     }
   };
 
-  const launchDemo = async (demo: { key: string; mode: Mode }) => {
+  const launchDemo = async (demo: { key: DemoSlug; mode: Mode; language?: "en" | "bn" }) => {
     if (launchingDemo || submitting) return;
-    setErrorKey(null);
+    playUiSound("pop", { fromUserGesture: true });
+    setErrorObj(null);
     setLaunchingDemo(demo.key);
+    const demoLang = demo.language ?? language;
     try {
-      const res = await startDemo(demo.mode, language);
+      const res = await startDemo(demo.key, demoLang);
+      setDemoModalOpen(false);
       triggerRipple({ reason: "lesson_start" });
       router.push(`/lesson/${res.lesson_id}`);
     } catch {
-      // Seamless local golden fixture fallback so saved demos always work offline or unauthenticated.
+      // Seamless local fixture fallback so all 15 demos always work offline or unauthenticated.
+      setDemoModalOpen(false);
       triggerRipple({ reason: "lesson_start" });
-      router.push(`/lesson/${demo.mode}?lang=${language}&sample=${encodeURIComponent(demo.key)}`);
+      router.push(`/lesson/${demo.key}?lang=${demoLang}`);
     } finally {
       setLaunchingDemo(null);
     }
   };
+
+  const handleSelectLibraryDemo = (slug: DemoSlug, item: DemoCatalogItem) => {
+    const demoLang: "en" | "bn" = item.language === "bn" ? "bn" : language;
+    void launchDemo({ key: slug, mode: item.mode, language: demoLang });
+  };
+
+  const mappedError: MappedApiError | null =
+    errorObj !== null
+      ? mapApiError(errorObj, locale, { authErrorStatus })
+      : authErrorStatus !== null
+        ? mapAuthDiagnostic(authErrorStatus, locale)
+        : null;
 
   const hasTypedOrAttached =
     prompt.trim().length > 0 || file !== null || (tab === "write" && strokeCount > 0);
@@ -303,7 +361,7 @@ export function Composer() {
         <input
           ref={fileInputRef}
           type="file"
-          accept="application/pdf,.pdf,image/*"
+          accept=".pdf,.txt,.docx,.pptx,.png,.jpg,.jpeg,.webp,application/pdf,text/plain,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/png,image/jpeg,image/webp"
           onChange={onPickFile}
           className="sr-only"
           tabIndex={-1}
@@ -363,7 +421,10 @@ export function Composer() {
                   role="radio"
                   aria-checked={active}
                   title={t(m.desc)}
-                  onClick={() => setMode(m.value)}
+                  onClick={() => {
+                    playUiSound("click", { fromUserGesture: true });
+                    setMode(m.value);
+                  }}
                   className={cn(
                     "rounded-full px-2.5 py-1 text-xs font-semibold transition-colors",
                     active
@@ -380,11 +441,15 @@ export function Composer() {
 
         {/* Middle Zone: attachment chips + animated Type / Write / Voice surface */}
         <div className="px-4 py-3">
-          {(file || photoBytes !== null || sketchBytes !== null) && (
+          {(file || sketchBytes !== null) && (
             <div className="mb-2.5 flex flex-wrap items-center gap-2">
               {file && (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-3 py-1 text-xs font-semibold text-ink">
-                  <FileText aria-hidden="true" className="size-3.5 text-emerald" />
+                  {isImageFile(file) ? (
+                    <ImageIcon aria-hidden="true" className="size-3.5 text-emerald" />
+                  ) : (
+                    <FileText aria-hidden="true" className="size-3.5 text-emerald" />
+                  )}
                   <span className="max-w-[220px] truncate">{file.name}</span>
                   <span className="text-ink-muted">· {formatBytes(file.size)}</span>
                   <button
@@ -392,22 +457,6 @@ export function Composer() {
                     onClick={() => setFile(null)}
                     aria-label={t("new.drop.remove")}
                     className="ml-0.5 rounded-full p-0.5 text-ink-muted hover:bg-card hover:text-ink"
-                  >
-                    <X aria-hidden="true" className="size-3" />
-                  </button>
-                </span>
-              )}
-              {photoBytes !== null && (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald/40 bg-paper px-3 py-1 text-xs font-semibold text-emerald">
-                  <ImageIcon aria-hidden="true" className="size-3.5" />
-                  <span>
-                    {t("new.photo.compressed")} ({formatBytes(photoBytes)})
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPhotoBytes(null)}
-                    aria-label={t("new.photo.remove")}
-                    className="ml-0.5 rounded-full p-0.5 hover:bg-card"
                   >
                     <X aria-hidden="true" className="size-3" />
                   </button>
@@ -441,7 +490,7 @@ export function Composer() {
                   id="composer-prompt"
                   value={prompt}
                   onChange={(e) => {
-                    setErrorKey(null);
+                    setErrorObj(null);
                     setPrompt(e.target.value);
                   }}
                   onKeyDown={onTextareaKeyDown}
@@ -465,7 +514,7 @@ export function Composer() {
                 <SketchPad
                   ref={sketchRef}
                   onStrokeChange={(n) => {
-                    setErrorKey(null);
+                    setErrorObj(null);
                     setStrokeCount(n);
                   }}
                 />
@@ -538,7 +587,7 @@ export function Composer() {
                     value={voice.interim || prompt}
                     readOnly={voice.state === "listening"}
                     onChange={(e) => {
-                      setErrorKey(null);
+                      setErrorObj(null);
                       setPrompt(e.target.value);
                     }}
                     onKeyDown={onTextareaKeyDown}
@@ -552,6 +601,95 @@ export function Composer() {
             )}
           </AnimatePresence>
         </div>
+
+        {/* Crisp 3-stage upload/ingestion progress indicator (Uploading → Reading → Preparing lesson) */}
+        {submitting && uploadStage && (
+          <div
+            role="status"
+            aria-live="polite"
+            aria-label={t("new.progress.label")}
+            className="border-t border-ink/10 bg-paper/75 px-4 py-2.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold">
+              {(
+                [
+                  { key: "uploading", labelKey: "new.progress.uploading" },
+                  { key: "reading", labelKey: "new.progress.reading" },
+                  { key: "preparing", labelKey: "new.progress.preparing" },
+                ] as const
+              ).map((step, idx, arr) => {
+                const order: Record<CreateLessonStage, number> = {
+                  uploading: 0,
+                  reading: 1,
+                  preparing: 2,
+                };
+                const currentIdx = order[uploadStage];
+                const done = idx < currentIdx;
+                const active = idx === currentIdx;
+                return (
+                  <div key={step.key} className="flex flex-1 items-center gap-1.5 min-w-0">
+                    <span
+                      className={cn(
+                        "inline-flex size-5 shrink-0 items-center justify-center rounded-full border text-[10px] font-bold",
+                        done
+                          ? "border-emerald bg-emerald text-white"
+                          : active
+                            ? "border-ink bg-ink text-paper"
+                            : "border-ink/20 bg-card text-ink-muted",
+                      )}
+                    >
+                      {done ? (
+                        <Check aria-hidden="true" className="size-3" />
+                      ) : active ? (
+                        <Loader2
+                          aria-hidden="true"
+                          className={cn("size-3", !reduceMotion && "animate-spin")}
+                        />
+                      ) : (
+                        idx + 1
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        "truncate",
+                        done ? "text-emerald" : active ? "text-ink" : "text-ink-muted",
+                      )}
+                    >
+                      {t(step.labelKey)}
+                      {active && step.key === "uploading" && uploadPercent > 0
+                        ? ` ${uploadPercent}%`
+                        : ""}
+                    </span>
+                    {idx < arr.length - 1 && (
+                      <span
+                        aria-hidden="true"
+                        className={cn(
+                          "hidden h-px flex-1 sm:block",
+                          done ? "bg-emerald" : "bg-ink/15",
+                        )}
+                      />
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-border">
+              <div
+                className="h-full origin-left rounded-full bg-emerald"
+                style={{
+                  transform: `scaleX(${
+                    uploadStage === "uploading"
+                      ? Math.max(0.08, (uploadPercent / 100) * 0.35)
+                      : uploadStage === "reading"
+                        ? 0.68
+                        : 0.96
+                  })`,
+                  transition: reduceMotion ? "none" : "transform 220ms ease-out",
+                }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Bottom Claude-style toolbar inside card */}
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/10 px-4 py-2.5">
@@ -594,7 +732,7 @@ export function Composer() {
                   role="radio"
                   aria-checked={language === code}
                   onClick={() => {
-                    setErrorKey(null);
+                    setErrorObj(null);
                     setLanguage(code);
                   }}
                   className={cn(
@@ -656,29 +794,42 @@ export function Composer() {
         </div>
       </form>
 
-      {/* Clean localized error banner + 1-click Sample Lesson recovery */}
-      {errorKey && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-coral/40 bg-card px-4 py-3 text-sm text-ink shadow-xs"
-        >
-          <span className="font-medium text-coral">{tr(errorKey)}</span>
-          <button
-            type="button"
-            onClick={() => void launchDemo({ key: "fractions", mode })}
-            className="inline-flex items-center gap-1.5 rounded-full border border-ink/20 bg-paper px-3 py-1 text-xs font-bold text-ink transition-colors hover:bg-marker/50"
-          >
-            <span>{t("new.demos.openSample")}</span>
-            <ArrowRight aria-hidden="true" className="size-3.5" />
-          </button>
-        </div>
+      {/* Clean localized error banner covering offline, 401/422, cold start, 429, and file errors */}
+      {mappedError && (
+        <ErrorBanner
+          error={mappedError}
+          onRetrySession={
+            mappedError.showRetrySession
+              ? () => {
+                  void retrySession().then((ok) => {
+                    if (ok) setErrorObj(null);
+                  });
+                }
+              : undefined
+          }
+          onRetry={
+            mappedError.retryable && !mappedError.showRetrySession
+              ? () => void submitLesson()
+              : undefined
+          }
+          onTrySample={() => void launchDemo({ key: "fractions-adding", mode })}
+        />
       )}
 
       {/* 4 Compact Saved Demo cards directly below the centered composer */}
       <section aria-label={t("new.demos.label")} className="space-y-2.5">
-        <p className="text-center text-[11px] font-bold uppercase tracking-widest text-ink-muted">
-          {t("new.demos.label")}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-muted">
+            {t("new.demos.label")}
+          </p>
+          <button
+            type="button"
+            onClick={() => setDemoModalOpen(true)}
+            className="text-xs font-bold text-coral underline-offset-2 transition hover:underline"
+          >
+            {t("new.demos.exploreAll")}
+          </button>
+        </div>
 
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
           {DEMO_CARDS.map((card) => {
@@ -712,6 +863,13 @@ export function Composer() {
           })}
         </div>
       </section>
+
+      <DemoLibraryModal
+        open={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        launchingSlug={launchingDemo}
+        onSelect={handleSelectLibraryDemo}
+      />
     </div>
   );
 }

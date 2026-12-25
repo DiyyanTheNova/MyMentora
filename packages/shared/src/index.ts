@@ -9,6 +9,7 @@ export * from "./schemas/canvas-actions";
 export * from "./schemas/validators";
 export * from "./schemas/lesson-protocol";
 export * from "./schemas/api";
+export * from "./schemas/providers";
 export * from "./schemas/sse";
 export * from "./schemas/voice";
 export * from "./playback/types";

@@ -5,6 +5,8 @@ import type { Language, VoicePresetId } from "@tutor/shared";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_PREFS, loadPrefs, savePrefs, type Prefs } from "../lib/prefs";
 import { getCapabilities } from "../lib/api-client";
+import { setUiSoundsVoiceActive } from "../lib/audio/ui-sounds";
+import { useAuthSession } from "./useAuthSession";
 import { bridgeText } from "../lib/tts/bridge";
 import {
   BrowserDriver,
@@ -24,6 +26,7 @@ import { useAudioPlayer } from "./useAudioPlayer";
 export type VoiceOption = { uri: string; label: string };
 
 export function useVoiceEngine(lessonId: string, language: Language) {
+  const { sessionReady } = useAuthSession({ autoGuest: true });
   const { player, unlock: unlockAudio, autoplayBlocked } = useAudioPlayer();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const prefsRef = useRef<Prefs>(DEFAULT_PREFS);
@@ -52,13 +55,16 @@ export function useVoiceEngine(lessonId: string, language: Language) {
     return { controller, kokoro, server };
   }, [player]);
 
-  // Load prefs after mount (SSR-safe) and check server TTS capability for Studio Voice default.
+  // Load prefs after mount (SSR-safe) and check server TTS capability only after auth session is ready.
   useEffect(() => {
     const p = loadPrefs();
     prefsRef.current = p;
     setPrefs(p);
     if (p.kokoroOptIn && p.ttsTier === "kokoro") engine.kokoro.warmup();
+  }, [engine]);
 
+  useEffect(() => {
+    if (!sessionReady) return;
     let active = true;
     void getCapabilities()
       .then((cap) => {
@@ -99,7 +105,13 @@ export function useVoiceEngine(lessonId: string, language: Language) {
     return () => {
       active = false;
     };
-  }, [engine, language]);
+  }, [sessionReady, language]);
+
+  // Auto-mute procedural UI sounds while tutor TTS voice is actively speaking.
+  useEffect(() => {
+    setUiSoundsVoiceActive(speaking);
+    return () => setUiSoundsVoiceActive(false);
+  }, [speaking]);
 
   // Browser voices load asynchronously.
   useEffect(() => {
