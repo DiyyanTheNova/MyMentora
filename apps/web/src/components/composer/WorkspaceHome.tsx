@@ -74,7 +74,7 @@ export function WorkspaceHome() {
   return (
     <div
       className="flex min-h-dvh w-full text-ink antialiased"
-      style={{ backgroundColor: "#FDFCFA" }}
+      style={{ backgroundColor: TOKENS.paper }}
     >
       {/* Collapsible Left History Sidebar (Desktop) */}
       {sidebarOpen && (

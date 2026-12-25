@@ -64,26 +64,26 @@ export function DemoLibraryModal({
     >
       <div
         className="flex max-h-[88dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl shadow-2xl"
-        style={{ background: "#FAF7F2", border: "1.5px solid #141722", color: "#141722" }}
+        style={{ background: "#F6F0E4", border: "1.5px solid #141722", color: "#141722" }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
           className="flex items-start justify-between gap-3 px-5 py-4"
-          style={{ background: "#FFFFFF", borderBottom: "1.5px solid #141722" }}
+          style={{ background: "#FBF8F1", borderBottom: "1.5px solid #141722" }}
         >
           <div>
             <h2 id="demo-library-title" className="font-display text-xl font-bold text-[#141722]">
               {t("new.demos.modalTitle")}
             </h2>
-            <p className="mt-0.5 text-xs text-[#646A78]">{t("new.demos.modalSubtitle")}</p>
+            <p className="mt-0.5 text-xs text-[#5D616E]">{t("new.demos.modalSubtitle")}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
             aria-label={t("new.demos.close")}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#141722] transition hover:bg-[#FAF7F2]"
-            style={{ border: "1px solid #E8E2D8" }}
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[#141722] transition hover:bg-[#EFE7D8]"
+            style={{ border: "1px solid #DFD5C3" }}
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -92,7 +92,7 @@ export function DemoLibraryModal({
         {/* Subject Filter Pills */}
         <div
           className="flex items-center gap-1.5 overflow-x-auto px-5 py-3"
-          style={{ background: "#FAF7F2", borderBottom: "1px solid #E8E2D8" }}
+          style={{ background: "#F6F0E4", borderBottom: "1px solid #DFD5C3" }}
           role="tablist"
           aria-label={t("new.demos.modalTitle")}
         >
@@ -107,9 +107,9 @@ export function DemoLibraryModal({
                 onClick={() => setFilter(f.id)}
                 className="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
                 style={{
-                  background: active ? "#141722" : "#FFFFFF",
-                  color: active ? "#FAF7F2" : "#141722",
-                  border: active ? "1.5px solid #141722" : "1px solid #E8E2D8",
+                  background: active ? "#141722" : "#FBF8F1",
+                  color: active ? "#F6F0E4" : "#141722",
+                  border: active ? "1.5px solid #141722" : "1px solid #DFD5C3",
                 }}
               >
                 {t(f.labelKey)}
@@ -129,10 +129,10 @@ export function DemoLibraryModal({
                   type="button"
                   disabled={launchingSlug !== null}
                   onClick={() => onSelect(item.slug, item)}
-                  className="group flex flex-col overflow-hidden rounded-xl bg-white text-left transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60"
+                  className="group flex flex-col overflow-hidden rounded-xl bg-[#FBF8F1] text-left transition-transform duration-150 hover:-translate-y-0.5 disabled:opacity-60"
                   style={{ border: "1.5px solid #141722" }}
                 >
-                  <div className="relative overflow-hidden bg-[#FAF7F2] p-2" style={{ borderBottom: "1px solid #E8E2D8" }}>
+                  <div className="relative overflow-hidden bg-[#F6F0E4] p-2" style={{ borderBottom: "1px solid #DFD5C3" }}>
                     <img
                       src={item.thumbnailPath}
                       alt={isBn ? item.titleBn : item.title}
@@ -155,11 +155,11 @@ export function DemoLibraryModal({
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         <span
                           className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-[#141722]"
-                          style={{ background: "#FAF7F2", border: "1px solid #E8E2D8" }}
+                          style={{ background: "#EFE7D8", border: "1px solid #DFD5C3" }}
                         >
                           {t(MODE_BADGE_KEY[item.mode])}
                         </span>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#646A78]">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#5D616E]">
                           <Clock className="size-3" aria-hidden />
                           {t("new.demos.minutes").replace("{n}", String(item.estimatedMinutes))}
                         </span>

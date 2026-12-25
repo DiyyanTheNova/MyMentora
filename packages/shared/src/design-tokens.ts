@@ -2,13 +2,14 @@
 import type { Ink } from "./schemas/common";
 
 export const TOKENS = {
-  paper: "#FAF7F2",
-  dotGrid: "#E2DCD2",
+  paper: "#F6F0E4",
+  dotGrid: "#DDD3C0",
   dotSpacingPx: 22,
-  card: "#FFFFFF",
-  border: "#E8E2D8",
+  card: "#FBF8F1",
+  surfaceMuted: "#EFE7D8",
+  border: "#DFD5C3",
   ink: "#141722",
-  inkMuted: "#646A78",
+  inkMuted: "#5D616E",
   coral: "#D9534F",
   emerald: "#1E8E5A",
   marker: "#FDE047",

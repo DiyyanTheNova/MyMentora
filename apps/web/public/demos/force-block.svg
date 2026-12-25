@@ -1,11 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" fill="none">
-  <rect width="360" height="200" rx="14" fill="#FAF7F2"/>
-  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#E8E2D8" stroke-width="1.5"/>
+  <rect width="360" height="200" rx="14" fill="transparent"/>
+  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#DFD5C3" stroke-width="1.5"/>
   <!-- Surface -->
   <line x1="28" y1="142" x2="332" y2="142" stroke="#141722" stroke-width="2.5" stroke-linecap="round"/>
   <path d="M40 142 L32 152 M66 142 L58 152 M92 142 L84 152 M118 142 L110 152 M144 142 L136 152 M170 142 L162 152 M196 142 L188 152 M222 142 L214 152 M248 142 L240 152 M274 142 L266 152 M300 142 L292 152 M324 142 L316 152" stroke="#646A78" stroke-width="1.4" stroke-linecap="round"/>
   <!-- Block -->
-  <rect x="136" y="76" width="88" height="66" rx="8" fill="#FFFFFF" stroke="#141722" stroke-width="2.5"/>
+  <rect x="136" y="76" width="88" height="66" rx="8" fill="#FBF8F1" stroke="#141722" stroke-width="2.5"/>
   <rect x="148" y="88" width="64" height="42" rx="5" fill="#FDE047" opacity="0.55"/>
   <text x="180" y="114" text-anchor="middle" font-family="Georgia,serif" font-size="18" font-weight="700" fill="#141722">4 kg</text>
   <!-- Push Force Arrow -->
@@ -17,7 +17,7 @@
   <polygon points="72,101 56,109 72,117" fill="#D9534F"/>
   <text x="95" y="96" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#D9534F">Friction 8 N</text>
   <!-- Net acceleration pill -->
-  <rect x="116" y="24" width="128" height="28" rx="14" fill="#FFFFFF" stroke="#141722" stroke-width="1.8"/>
+  <rect x="116" y="24" width="128" height="28" rx="14" fill="#FBF8F1" stroke="#141722" stroke-width="1.8"/>
   <text x="180" y="43" text-anchor="middle" font-family="Georgia,serif" font-size="14" font-weight="700" fill="#141722">F = m · a (5 m/s²)</text>
-  <text x="180" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#646A78">F_net = 28 − 8 = 20 N → rightward acceleration</text>
+  <text x="180" y="176" text-anchor="middle" font-family="sans-serif" font-size="12" fill="#5D616E">F_net = 28 − 8 = 20 N → rightward acceleration</text>
 </svg>

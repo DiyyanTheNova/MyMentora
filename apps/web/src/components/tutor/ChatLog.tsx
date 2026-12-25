@@ -61,7 +61,7 @@ export function ChatLog({ compact = false }: { compact?: boolean }) {
                   onClick={() => actions.seek(idx)}
                   className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-xs transition hover:bg-paper"
                   style={{
-                    background: active ? "#FFFFFF" : TOKENS.paper,
+                    background: active ? TOKENS.card : TOKENS.paper,
                     border: `1.5px solid ${active ? TOKENS.ink : TOKENS.border}`,
                     color: TOKENS.ink,
                   }}

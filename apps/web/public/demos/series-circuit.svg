@@ -1,22 +1,22 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 200" fill="none">
-  <rect width="360" height="200" rx="14" fill="#FAF7F2"/>
-  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#E8E2D8" stroke-width="1.5"/>
+  <rect width="360" height="200" rx="14" fill="transparent"/>
+  <rect x="8" y="8" width="344" height="184" rx="10" stroke="#DFD5C3" stroke-width="1.5"/>
   <!-- Loop wire -->
   <rect x="76" y="48" width="208" height="106" rx="8" stroke="#141722" stroke-width="2.6" fill="none"/>
   <!-- Battery on left -->
-  <rect x="64" y="82" width="24" height="36" fill="#FAF7F2"/>
+  <rect x="64" y="82" width="24" height="36" fill="transparent"/>
   <line x1="60" y1="92" x2="92" y2="92" stroke="#141722" stroke-width="3.2" stroke-linecap="round"/>
   <line x1="67" y1="108" x2="85" y2="108" stroke="#141722" stroke-width="3.2" stroke-linecap="round"/>
   <text x="48" y="104" text-anchor="end" font-family="sans-serif" font-size="12" font-weight="700" fill="#D9534F">12V</text>
   <!-- Resistor R1 top -->
-  <rect x="134" y="36" width="92" height="24" fill="#FAF7F2"/>
+  <rect x="134" y="36" width="92" height="24" fill="transparent"/>
   <path d="M134 48 L142 38 L154 58 L166 38 L178 58 L190 38 L202 58 L214 38 L226 48" stroke="#D9534F" stroke-width="2.6" stroke-linejoin="round" fill="none"/>
   <rect x="150" y="16" width="60" height="20" rx="10" fill="#FDE047"/>
   <text x="180" y="30" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#141722">R₁ = 2 Ω</text>
   <!-- Resistor R2 bottom -->
-  <rect x="134" y="142" width="92" height="24" fill="#FAF7F2"/>
+  <rect x="134" y="142" width="92" height="24" fill="transparent"/>
   <path d="M134 154 L142 144 L154 164 L166 144 L178 164 L190 144 L202 164 L214 144 L226 154" stroke="#1E8E5A" stroke-width="2.6" stroke-linejoin="round" fill="none"/>
-  <rect x="150" y="168" width="60" height="20" rx="10" fill="#FFFFFF" stroke="#141722" stroke-width="1.4"/>
+  <rect x="150" y="168" width="60" height="20" rx="10" fill="#FBF8F1" stroke="#141722" stroke-width="1.4"/>
   <text x="180" y="182" text-anchor="middle" font-family="sans-serif" font-size="11" font-weight="700" fill="#141722">R₂ = 4 Ω</text>
   <!-- Current arrow -->
   <path d="M262 106 L278 106" stroke="#1E8E5A" stroke-width="2"/>

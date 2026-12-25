@@ -39,7 +39,7 @@ export function HeroFractionDoodle({ viewportRef }: { viewportRef?: RefObject<HT
       rc.circle(cx, cy, r * 2, {
         stroke: "#E0563B",
         strokeWidth: 2,
-        fill: "#FFFFFF",
+        fill: "#FBF8F1",
         fillStyle: "solid",
         roughness: 1.4,
         seed: 42,

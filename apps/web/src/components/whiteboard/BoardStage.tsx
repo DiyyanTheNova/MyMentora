@@ -76,7 +76,7 @@ export function BoardStage({
   const step = ctx.pointer.step_index;
   const ready = !!slide && slide.steps.length > step;
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden" style={{ background: "#FDFCFA" }}>
+    <div className="flex h-full min-h-0 flex-col overflow-hidden" style={{ background: TOKENS.paper }}>
       <div className="relative min-h-0 flex-1 overflow-hidden">
         {p.sub.open ? (
           <SubViewSheet />

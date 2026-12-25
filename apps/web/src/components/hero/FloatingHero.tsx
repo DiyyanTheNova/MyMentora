@@ -196,12 +196,12 @@ export function FloatingHero() {
 
             <div className="flex items-center justify-center gap-2 py-1">
               <svg width="60" height="60" viewBox="0 0 60 60" aria-label="One half fraction circle">
-                <circle cx="30" cy="30" r="24" fill="#FFFFFF" stroke="#E0563B" strokeWidth="1.8" />
+                <circle cx="30" cy="30" r="24" fill="#FBF8F1" stroke="#E0563B" strokeWidth="1.8" />
                 <path d="M30,6 A24,24 0 0,1 30,54 Z" fill="#FFDDD6" stroke="#E0563B" strokeWidth="1.5" />
               </svg>
               <span className="font-hand text-[28px] font-bold leading-8 text-[#C93D22]">+</span>
               <svg width="60" height="60" viewBox="0 0 60 60" aria-label="One quarter fraction circle">
-                <circle cx="30" cy="30" r="24" fill="#FFFFFF" stroke="#E0563B" strokeWidth="1.8" />
+                <circle cx="30" cy="30" r="24" fill="#FBF8F1" stroke="#E0563B" strokeWidth="1.8" />
                 <path
                   d="M30,30 L30,6 A24,24 0 0,1 54,30 Z"
                   fill="#FFDDD6"

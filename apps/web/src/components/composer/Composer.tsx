@@ -765,7 +765,7 @@ export function Composer() {
       {authNotice && (
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF7F2] px-4 py-2.5 text-xs text-[#646A78]"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#DFD5C3] bg-[#F6F0E4] px-4 py-2.5 text-xs text-[#5D616E]"
         >
           <p className="min-w-0 flex-1">{authNotice.message}</p>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -776,7 +776,7 @@ export function Composer() {
                   if (ok) setAuthNoticeDismissed(true);
                 });
               }}
-              className="inline-flex items-center gap-1 rounded-full border border-[#E8E2D8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#141722] transition-colors hover:bg-[#FAF7F2]"
+              className="inline-flex items-center gap-1 rounded-full border border-[#DFD5C3] bg-[#FBF8F1] px-2.5 py-1 text-[11px] font-semibold text-[#141722] transition-colors hover:bg-[#EFE7D8]"
             >
               <RefreshCw aria-hidden="true" className="size-3" />
               <span>{t("error.authActionRetry")}</span>
@@ -785,7 +785,7 @@ export function Composer() {
               type="button"
               onClick={() => setAuthNoticeDismissed(true)}
               aria-label={t("error.authDismiss")}
-              className="inline-flex size-6 items-center justify-center rounded-full text-[#646A78] transition-colors hover:bg-white hover:text-[#141722]"
+              className="inline-flex size-6 items-center justify-center rounded-full text-[#5D616E] transition-colors hover:bg-[#FBF8F1] hover:text-[#141722]"
             >
               <X aria-hidden="true" className="size-3.5" />
             </button>

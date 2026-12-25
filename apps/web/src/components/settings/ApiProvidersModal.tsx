@@ -147,7 +147,7 @@ export function ApiProvidersModal({
       <div
         className="w-full max-w-2xl overflow-hidden rounded-2xl shadow-xl"
         style={{
-          background: "#FFFFFF",
+          background: "#FBF8F1",
           border: "1.5px solid #141722",
           color: "#141722",
         }}
@@ -156,12 +156,12 @@ export function ApiProvidersModal({
         {/* Warm Editorial Paper Header */}
         <div
           className="flex items-start justify-between gap-3 px-5 py-4"
-          style={{ background: "#FAF7F2", borderBottom: "1.5px solid #141722" }}
+          style={{ background: "#F6F0E4", borderBottom: "1.5px solid #141722" }}
         >
           <div className="flex items-center gap-2.5">
             <span
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
-              style={{ background: "#FFFFFF", border: "1.5px solid #141722" }}
+              style={{ background: "#FBF8F1", border: "1.5px solid #141722" }}
             >
               <KeyRound className="size-4 text-[#141722]" aria-hidden />
             </span>
@@ -169,7 +169,7 @@ export function ApiProvidersModal({
               <h2 id="api-providers-title" className="font-display text-lg font-bold leading-tight text-[#141722]">
                 {t("api.modalTitle")}
               </h2>
-              <p className="text-xs text-[#646A78]">{t("api.modalSubtitle")}</p>
+              <p className="text-xs text-[#5D616E]">{t("api.modalSubtitle")}</p>
             </div>
           </div>
 
@@ -177,8 +177,8 @@ export function ApiProvidersModal({
             type="button"
             onClick={onClose}
             aria-label={t("api.close")}
-            className="flex h-8 w-8 items-center justify-center rounded-full text-[#141722] transition hover:bg-[#FFFFFF]"
-            style={{ border: "1px solid #E8E2D8" }}
+            className="flex h-8 w-8 items-center justify-center rounded-full text-[#141722] transition hover:bg-[#EFE7D8]"
+            style={{ border: "1px solid #DFD5C3" }}
           >
             <X className="size-4" aria-hidden />
           </button>
@@ -189,7 +189,7 @@ export function ApiProvidersModal({
           role="tablist"
           aria-label={t("api.tabsLabel")}
           className="flex items-center gap-1.5 overflow-x-auto px-5 py-3"
-          style={{ background: "#FAF7F2", borderBottom: "1px solid #E8E2D8" }}
+          style={{ background: "#F6F0E4", borderBottom: "1px solid #DFD5C3" }}
         >
           {PROVIDER_CATALOG.map((item) => {
             const active = selectedTab === item.id;
@@ -207,9 +207,9 @@ export function ApiProvidersModal({
                 }}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition"
                 style={{
-                  background: active ? "#141722" : "#FFFFFF",
-                  color: active ? "#FAF7F2" : "#141722",
-                  border: active ? "1.5px solid #141722" : "1px solid #E8E2D8",
+                  background: active ? "#141722" : "#FBF8F1",
+                  color: active ? "#F6F0E4" : "#141722",
+                  border: active ? "1.5px solid #141722" : "1px solid #DFD5C3",
                 }}
               >
                 <span>{item.name}</span>
@@ -226,11 +226,11 @@ export function ApiProvidersModal({
         </div>
 
         {/* Tab Panel Body */}
-        <div className="space-y-4 px-5 py-5" style={{ background: "#FFFFFF" }}>
+        <div className="space-y-4 px-5 py-5" style={{ background: "#FBF8F1" }}>
           {selectedTab === "default" ? (
             <div
               className="rounded-xl p-4"
-              style={{ background: "#FAF7F2", border: "1.5px solid #141722" }}
+              style={{ background: "#F6F0E4", border: "1.5px solid #141722" }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
@@ -245,15 +245,15 @@ export function ApiProvidersModal({
                   <span>{t("api.status.ready")}</span>
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#646A78]">{t("api.default.desc")}</p>
+              <p className="mt-2 text-xs leading-relaxed text-[#5D616E]">{t("api.default.desc")}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span
                   className="inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold text-[#141722]"
-                  style={{ background: "#FFFFFF", border: "1px solid #E8E2D8" }}
+                  style={{ background: "#EFE7D8", border: "1px solid #DFD5C3" }}
                 >
                   {t("api.default.badge")}
                 </span>
-                <span className="text-[11px] text-[#646A78]">
+                <span className="text-[11px] text-[#5D616E]">
                   Gemini · Groq · Cloudflare · OpenAI-compatible
                 </span>
               </div>
@@ -268,7 +268,7 @@ export function ApiProvidersModal({
                   {testing ? (
                     <span
                       className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold text-[#141722]"
-                      style={{ background: "#FAF7F2", border: "1px solid #E8E2D8" }}
+                      style={{ background: "#EFE7D8", border: "1px solid #DFD5C3" }}
                     >
                       <Loader2 className="size-3 animate-spin" aria-hidden />
                       <span>{t("api.status.testing")}</span>
@@ -291,8 +291,8 @@ export function ApiProvidersModal({
                     </span>
                   ) : (
                     <span
-                      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#646A78]"
-                      style={{ background: "#FAF7F2", border: "1px solid #E8E2D8" }}
+                      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold text-[#5D616E]"
+                      style={{ background: "#EFE7D8", border: "1px solid #DFD5C3" }}
                     >
                       {t("api.status.untested")}
                     </span>
@@ -306,7 +306,7 @@ export function ApiProvidersModal({
                   </label>
                   <div
                     className="flex items-center gap-2 rounded-xl px-3 py-2"
-                    style={{ background: "#FAF7F2", border: "1.5px solid #141722" }}
+                    style={{ background: "#EFE7D8", border: "1.5px solid #141722" }}
                   >
                     <input
                       id={`byok-key-${selectedTab}`}
@@ -316,13 +316,13 @@ export function ApiProvidersModal({
                       placeholder={catalogItem.keyPlaceholder ?? "API key"}
                       autoComplete="off"
                       spellCheck={false}
-                      className="min-w-0 flex-1 bg-transparent font-mono text-sm text-[#141722] placeholder:text-[#646A78]/65 focus:outline-none"
+                      className="min-w-0 flex-1 bg-transparent font-mono text-sm text-[#141722] placeholder:text-[#5D616E]/65 focus:outline-none"
                     />
                     <button
                       type="button"
                       onClick={() => setShowKey((v) => !v)}
                       aria-label={showKey ? t("api.hideKey") : t("api.showKey")}
-                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#141722] hover:bg-[#FFFFFF]"
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[#141722] hover:bg-[#FBF8F1]"
                     >
                       {showKey ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
                     </button>
@@ -351,7 +351,7 @@ export function ApiProvidersModal({
                         }
                       }}
                       className="w-full rounded-xl px-3 py-2.5 text-sm font-medium text-[#141722] focus:outline-none"
-                      style={{ background: "#FAF7F2", border: "1.5px solid #141722" }}
+                      style={{ background: "#EFE7D8", border: "1.5px solid #141722" }}
                     >
                       {catalogItem.models.map((m) => (
                         <option key={m.id} value={m.id}>
@@ -366,8 +366,8 @@ export function ApiProvidersModal({
                     type="button"
                     onClick={() => void runTest()}
                     disabled={testing}
-                    className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-[#141722] transition hover:bg-[#FAF7F2] disabled:opacity-55"
-                    style={{ background: "#FFFFFF", border: "1.5px solid #141722" }}
+                    className="inline-flex h-[42px] shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-bold text-[#141722] transition hover:bg-[#EFE7D8] disabled:opacity-55"
+                    style={{ background: "#FBF8F1", border: "1.5px solid #141722" }}
                   >
                     {testing && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
                     <span>{t("api.testBtn")}</span>
@@ -380,8 +380,8 @@ export function ApiProvidersModal({
                     value={entry.model}
                     onChange={(e) => updateExternal({ model: e.target.value, status: undefined })}
                     placeholder={t("api.modelCustomPlaceholder")}
-                    className="w-full rounded-xl px-3 py-2 font-mono text-sm text-[#141722] placeholder:text-[#646A78]/65 focus:outline-none"
-                    style={{ background: "#FAF7F2", border: "1.5px solid #141722" }}
+                    className="w-full rounded-xl px-3 py-2 font-mono text-sm text-[#141722] placeholder:text-[#5D616E]/65 focus:outline-none"
+                    style={{ background: "#EFE7D8", border: "1.5px solid #141722" }}
                   />
                 )}
 
@@ -402,7 +402,7 @@ export function ApiProvidersModal({
             )
           )}
 
-          <p className="flex items-center gap-1.5 text-[11px] text-[#646A78]">
+          <p className="flex items-center gap-1.5 text-[11px] text-[#5D616E]">
             <ShieldCheck className="size-3.5 shrink-0 text-[#1E8E5A]" aria-hidden />
             <span>{t("api.securityNote")}</span>
           </p>
@@ -411,12 +411,12 @@ export function ApiProvidersModal({
         {/* Footer Actions */}
         <div
           className="flex items-center justify-end gap-2 px-5 py-3.5"
-          style={{ background: "#FAF7F2", borderTop: "1px solid #E8E2D8" }}
+          style={{ background: "#F6F0E4", borderTop: "1px solid #DFD5C3" }}
         >
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-4 py-2 text-xs font-bold text-[#141722] transition hover:bg-[#FFFFFF]"
+            className="rounded-full px-4 py-2 text-xs font-bold text-[#141722] transition hover:bg-[#EFE7D8]"
             style={{ background: "transparent", border: "1.5px solid #141722" }}
           >
             {t("api.cancel")}

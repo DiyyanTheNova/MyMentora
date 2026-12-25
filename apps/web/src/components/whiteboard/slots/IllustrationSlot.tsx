@@ -1,7 +1,9 @@
 // ---- Path: apps/web/src/components/whiteboard/slots/IllustrationSlot.tsx ----
 import { TOKENS } from "@tutor/shared";
+import { SketchableDemoSvg } from "../SketchableDemoSvg";
 
 const LOCAL_DEMO_SVG_RE = /^\/demos\/[a-z0-9-]+\.svg$/;
+const SAFE_RASTER_RE = /^(?:\/(?!\/)[^?#]+\.(?:png|webp|jpe?g)|data:image\/(?:png|webp|jpeg);base64,)/i;
 
 export type IllustrationSlotProps = {
   src: string;
@@ -10,23 +12,29 @@ export type IllustrationSlotProps = {
 };
 
 /**
- * Renders a local `/demos/*.svg` illustration inside a framed warm-paper card.
- * Rejects any external or non-SVG URL to uphold strict `img-src 'self'` CSP.
+ * Renders a local `/demos/*.svg` illustration as live-sketchable inline SVG (zero raw-HTML injection),
+ * falling back to `<img>` for safe raster images. Strictly honors `img-src 'self' data: blob:` CSP.
  */
 export function IllustrationSlot({ src, subject, caption }: IllustrationSlotProps) {
-  if (!LOCAL_DEMO_SVG_RE.test(src)) return null;
+  const isDemoSvg = LOCAL_DEMO_SVG_RE.test(src);
+  const isSafeRaster = SAFE_RASTER_RE.test(src);
+  if (!isDemoSvg && !isSafeRaster) return null;
 
   return (
     <figure
       className="mb-4 overflow-hidden rounded-xl p-2.5"
-      style={{ background: "#FAF7F2", border: `1px solid ${TOKENS.border}` }}
+      style={{ background: TOKENS.paper, border: `1px solid ${TOKENS.border}` }}
     >
-      <img
-        src={src}
-        alt={caption ?? subject}
-        className="mx-auto max-h-48 w-full object-contain"
-        loading="lazy"
-      />
+      {isDemoSvg ? (
+        <SketchableDemoSvg src={src} alt={caption ?? subject} />
+      ) : (
+        <img
+          src={src}
+          alt={caption ?? subject}
+          className="mx-auto max-h-48 w-full object-contain"
+          loading="lazy"
+        />
+      )}
       {caption && (
         <figcaption className="mt-1.5 text-center text-xs text-ink-muted">
           {caption}

@@ -321,8 +321,12 @@ describe("bridge phrases & tokens", () => {
   });
 
   it("locks the palette and reserves amber", () => {
-    expect(TOKENS.paper).toBe("#FAF7F2");
-    expect(TOKENS.dotGrid).toBe("#E2DCD2");
+    expect(TOKENS.paper).toBe("#F6F0E4");
+    expect(TOKENS.dotGrid).toBe("#DDD3C0");
+    expect(TOKENS.card).toBe("#FBF8F1");
+    expect(TOKENS.surfaceMuted).toBe("#EFE7D8");
+    expect(TOKENS.border).toBe("#DFD5C3");
+    expect(TOKENS.inkMuted).toBe("#5D616E");
     expect(TOKENS.dotSpacingPx).toBe(22);
     expect(TOKENS.amber).toBe("#F59E0B");
     expect(Object.values(STYLE_INK)).not.toContain(TOKENS.amber);

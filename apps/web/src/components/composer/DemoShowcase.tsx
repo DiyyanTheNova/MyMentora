@@ -52,7 +52,7 @@ export function DemoShowcase() {
           >
             {t("new.demos.showcaseTitle")}
           </h2>
-          <p className="mt-0.5 text-xs text-[#646A78]">{t("new.demos.modalSubtitle")}</p>
+          <p className="mt-0.5 text-xs text-[#5D616E]">{t("new.demos.modalSubtitle")}</p>
         </div>
 
         <div
@@ -74,9 +74,9 @@ export function DemoShowcase() {
                 }}
                 className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition-colors"
                 style={{
-                  background: active ? "#141722" : "#FFFFFF",
-                  color: active ? "#FAF7F2" : "#141722",
-                  border: active ? "1.5px solid #141722" : "1px solid #E8E2D8",
+                  background: active ? "#141722" : "#FBF8F1",
+                  color: active ? "#F6F0E4" : "#141722",
+                  border: active ? "1.5px solid #141722" : "1px solid #DFD5C3",
                 }}
               >
                 {t(f.labelKey)}
@@ -92,11 +92,11 @@ export function DemoShowcase() {
             key={item.slug}
             href={buildDemoHref(item.slug)}
             onClick={() => playUiSound("pop", { fromUserGesture: true })}
-            className="group flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-[#141722] bg-white text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(20,23,34,0.08)]"
+            className="group flex flex-col overflow-hidden rounded-2xl border-[1.5px] border-[#141722] bg-[#FBF8F1] text-left transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-[0_8px_24px_rgba(20,23,34,0.08)]"
           >
             <div
-              className="relative overflow-hidden bg-[#FAF7F2] p-3"
-              style={{ borderBottom: "1px solid #E8E2D8" }}
+              className="relative overflow-hidden bg-[#F6F0E4] p-3"
+              style={{ borderBottom: "1px solid #DFD5C3" }}
             >
               <img
                 src={item.thumbnailPath}
@@ -120,11 +120,11 @@ export function DemoShowcase() {
                 <div className="mt-2 flex flex-wrap items-center gap-1.5">
                   <span
                     className="rounded-full px-2 py-0.5 text-[10px] font-semibold text-[#141722]"
-                    style={{ background: "#FAF7F2", border: "1px solid #E8E2D8" }}
+                    style={{ background: "#EFE7D8", border: "1px solid #DFD5C3" }}
                   >
                     {t(MODE_BADGE_KEY[item.mode])}
                   </span>
-                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#646A78]">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#5D616E]">
                     <Clock className="size-3" aria-hidden="true" />
                     {t("new.demos.minutes").replace("{n}", String(item.estimatedMinutes))}
                   </span>
@@ -132,7 +132,7 @@ export function DemoShowcase() {
               </div>
 
               <div className="flex items-center justify-between text-xs font-bold text-[#D9534F]">
-                <span className="truncate text-[11px] font-medium text-[#646A78]">
+                <span className="truncate text-[11px] font-medium text-[#5D616E]">
                   {isBn ? item.highlightTagBn : item.highlightTag}
                 </span>
                 <span className="inline-flex shrink-0 items-center gap-1 pl-2">

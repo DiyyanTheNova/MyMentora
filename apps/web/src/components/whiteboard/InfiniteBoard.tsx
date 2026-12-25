@@ -42,6 +42,7 @@ import { usePlayer } from "../player/PlayerProvider";
 import { ApiProvidersButton } from "../settings/ApiProvidersButton";
 import { TutorAvatar, TutorPickerModal } from "../tutor/TutorPickerModal";
 import { BoardToolDock, type BoardTool, type InkColor } from "./BoardToolDock";
+import { LivePencilCursor } from "./LivePencilCursor";
 import { SlotFlow, type BlockActionKind } from "./SlotFlow";
 import { IllustrationSlot } from "./slots/IllustrationSlot";
 
@@ -92,6 +93,8 @@ function FrameCard({
   onBlockAction?: ((kind: BlockActionKind, label: string) => void) | undefined;
 }) {
   const { t } = useLocale();
+  const localCardRef = useRef<HTMLElement | null>(null);
+  const pencilRef = useRef<HTMLDivElement | null>(null);
   const plan = useMemo(
     () => planBoard(boardActions(slide, stepIndex, active ? revealed : undefined)),
     [slide, stepIndex, active, revealed],
@@ -100,7 +103,10 @@ function FrameCard({
 
   return (
     <section
-      ref={cardRef}
+      ref={(el) => {
+        localCardRef.current = el;
+        cardRef?.(el);
+      }}
       id={active ? "board-capture-root" : undefined}
       onClick={() => {
         if (!active && canSeek) onSeek(index);
@@ -113,8 +119,8 @@ function FrameCard({
       style={{
         width: FRAME_WIDTH,
         minHeight: 500,
-        backgroundColor: "#FFFFFF",
-        border: active ? "1.5px solid #141722" : "1px solid rgba(20, 23, 34, 0.12)",
+        backgroundColor: TOKENS.card,
+        border: active ? `1.5px solid ${TOKENS.ink}` : `1px solid ${TOKENS.border}`,
         boxShadow: active ? "0 10px 32px rgba(20, 23, 34, 0.07)" : "none",
       }}
       aria-label={slide.title}
@@ -132,8 +138,8 @@ function FrameCard({
           <span
             className="inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wider"
             style={{
-              background: active ? TOKENS.ink : "#F5F3EE",
-              color: active ? "#FFFFFF" : TOKENS.inkMuted,
+              background: active ? TOKENS.ink : TOKENS.surfaceMuted,
+              color: active ? TOKENS.card : TOKENS.inkMuted,
             }}
           >
             {t("board.frameLabel").replace("{n}", String(index + 1))}
@@ -171,7 +177,11 @@ function FrameCard({
         paused={paused}
         playbackRate={playbackRate}
         isLiveStep={isLiveStep}
+        cardContainerRef={localCardRef}
+        pencilRef={pencilRef}
+        sketchSlideIllustration={active && stepIndex === 0 && Boolean(slide.illustration?.src)}
       />
+      {active && <LivePencilCursor ref={pencilRef} paused={paused} />}
     </section>
   );
 }
@@ -754,7 +764,7 @@ export function InfiniteBoard({
           ? "fixed inset-0 z-50 flex flex-col overflow-hidden"
           : "relative flex h-full min-h-0 flex-col overflow-hidden"
       }
-      style={{ backgroundColor: "#FDFCFA" }}
+      style={{ backgroundColor: TOKENS.paper }}
     >
       {/* Top-Left Floating Pill: Back + Zoom */}
       <div
@@ -931,8 +941,8 @@ export function InfiniteBoard({
         className="infinite-board-viewport relative z-0 min-h-0 flex-1 overflow-hidden select-none"
         style={{
           touchAction: activeTool === "select" ? "pan-x pan-y" : "none",
-          backgroundColor: "#FDFCFA",
-          backgroundImage: "radial-gradient(circle, rgba(20, 23, 34, 0.085) 1.1px, transparent 1.1px)",
+          backgroundColor: TOKENS.paper,
+          backgroundImage: `radial-gradient(circle, ${TOKENS.dotGrid} 1.15px, transparent 1.15px)`,
           backgroundSize: `${TOKENS.dotSpacingPx * cam.zoom}px ${TOKENS.dotSpacingPx * cam.zoom}px`,
           backgroundPosition: `${cam.x}px ${cam.y}px`,
         }}
@@ -1010,8 +1020,8 @@ export function InfiniteBoard({
                 style={{
                   width: EXTEND_CARD_WIDTH,
                   minHeight: 260,
-                  borderColor: "rgba(20, 23, 34, 0.18)",
-                  background: "rgba(255,255,255,0.85)",
+                  borderColor: TOKENS.border,
+                  background: "rgba(251, 248, 241, 0.92)",
                 }}
               >
                 <Sparkles className="size-6" style={{ color: TOKENS.emerald }} aria-hidden />

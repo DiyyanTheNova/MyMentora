@@ -3,12 +3,13 @@
 
 /* D28: tokens live here and must equal TOKENS in @tutor/shared (reserved CTA colour is deliberately absent: CI grep). */
 @theme {
-  --color-paper: #faf7f2;
-  --color-dot-grid: #e2ddd2;
-  --color-card: #ffffff;
-  --color-border: #e8e2d8;
+  --color-paper: #f6f0e4;
+  --color-dot-grid: #ddd3c0;
+  --color-card: #fbf8f1;
+  --color-surface-muted: #efe7d8;
+  --color-border: #dfd5c3;
   --color-ink: #141722;
-  --color-ink-muted: #646a78;
+  --color-ink-muted: #5d616e;
   --color-coral: #d9534f;
   --color-emerald: #1e8e5a;
   --color-marker: #fde047;
@@ -20,6 +21,7 @@
 
 :root {
   --dot-spacing: 22px;
+  --surface-muted: #efe7d8;
 }
 
 html {

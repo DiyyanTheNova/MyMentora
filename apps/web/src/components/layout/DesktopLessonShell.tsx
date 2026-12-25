@@ -27,7 +27,7 @@ export function DesktopLessonShell() {
       className={`grid h-dvh text-ink ${
         boardMode === "interactive" ? "grid-cols-[minmax(0,1fr)_380px]" : "grid-cols-[minmax(0,1fr)]"
       }`}
-      style={{ background: "#FDFCFA" }}
+      style={{ background: TOKENS.paper }}
     >
       <main className="relative min-h-0 min-w-0 overflow-hidden">
         <BoardStage boardMode={boardMode} onBoardModeChange={setBoardMode} />
