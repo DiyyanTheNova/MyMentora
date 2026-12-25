@@ -5,8 +5,6 @@ import {
   CreateLessonFieldsSchema,
   LIMITS,
   validateCreateLessonSource,
-  type DemoCatalogItem,
-  type DemoSlug,
   type Mode,
 } from "@tutor/shared";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -20,6 +18,7 @@ import {
   Mic,
   Pencil,
   Plus,
+  RefreshCw,
   Sparkles,
   Square,
   X,
@@ -41,17 +40,16 @@ import { useComposerVoice } from "@/hooks/useComposerVoice";
 import {
   createLesson,
   getCapabilities,
-  startDemo,
   type CreateLessonStage,
 } from "@/lib/api-client";
 import { playUiSound } from "@/lib/audio/ui-sounds";
 import { mapApiError, mapAuthDiagnostic, type MappedApiError } from "@/lib/errors/map-api-error";
+import { buildDemoHref } from "@/lib/routes/lesson-route";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import type { StringKey } from "@/lib/i18n";
 import { useLocale } from "@/lib/i18n/LocaleProvider";
 import { cn } from "@/lib/utils/cn";
 import { formatBytes } from "@/lib/utils/format";
-import { DemoLibraryModal } from "./DemoLibraryModal";
 import { SketchPad, type SketchPadHandle } from "./SketchPad";
 
 type InputTab = "type" | "write" | "voice";
@@ -61,38 +59,6 @@ const MODES: ReadonlyArray<{ value: Mode; label: StringKey; desc: StringKey }> =
   { value: "topic_explainer", label: "mode.topic_explainer.label", desc: "mode.topic_explainer.desc" },
   { value: "socratic_helper", label: "mode.socratic_helper.label", desc: "mode.socratic_helper.desc" },
   { value: "exam_prep", label: "mode.exam_prep.label", desc: "mode.exam_prep.desc" },
-];
-
-const DEMO_CARDS: ReadonlyArray<{
-  key: DemoSlug;
-  mode: Mode;
-  promptKey: StringKey;
-  tagKey: StringKey;
-}> = [
-  {
-    key: "fractions-adding",
-    mode: "topic_explainer",
-    promptKey: "workspace.starter.fractions.prompt",
-    tagKey: "workspace.starter.fractions.tag",
-  },
-  {
-    key: "algebra-balance",
-    mode: "socratic_helper",
-    promptKey: "workspace.starter.equations.prompt",
-    tagKey: "workspace.starter.equations.tag",
-  },
-  {
-    key: "science-why-sky-blue",
-    mode: "topic_explainer",
-    promptKey: "workspace.starter.science.prompt",
-    tagKey: "workspace.starter.science.tag",
-  },
-  {
-    key: "geometry-triangle-area",
-    mode: "exam_prep",
-    promptKey: "workspace.starter.geometry.prompt",
-    tagKey: "workspace.starter.geometry.tag",
-  },
 ];
 
 const ACCEPTED_STUDY_EXT = /\.(pdf|txt|docx|pptx|png|jpe?g|webp)$/i;
@@ -124,7 +90,7 @@ export function Composer() {
   const reduceMotion = useReducedMotion();
   const { trigger: triggerRipple } = useRipple();
   const { locale, t } = useLocale();
-  const { sessionReady, authErrorStatus, retrySession } = useAuthSession();
+  const { sessionReady, authErrorStatus, authErrorCode, authErrorMessage, retrySession } = useAuthSession();
 
   const [tab, setTab] = useState<InputTab>("type");
   const [prompt, setPrompt] = useState("");
@@ -140,8 +106,7 @@ export function Composer() {
   const [submitting, setSubmitting] = useState(false);
   const [uploadStage, setUploadStage] = useState<CreateLessonStage | null>(null);
   const [uploadPercent, setUploadPercent] = useState(0);
-  const [launchingDemo, setLaunchingDemo] = useState<string | null>(null);
-  const [demoModalOpen, setDemoModalOpen] = useState(false);
+  const [authNoticeDismissed, setAuthNoticeDismissed] = useState(false);
   const [errorObj, setErrorObj] = useState<unknown>(null);
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -220,7 +185,7 @@ export function Composer() {
   };
 
   const submitLesson = useCallback(async () => {
-    if (submitting || launchingDemo) return;
+    if (submitting) return;
     playUiSound("click", { fromUserGesture: true });
     setErrorObj(null);
 
@@ -288,7 +253,7 @@ export function Composer() {
       setUploadPercent(0);
       setSubmitting(false);
     }
-  }, [submitting, launchingDemo, voice, tab, prompt, mode, targetSlides, language, illustrations, file, t, triggerRipple, router]);
+  }, [submitting, voice, tab, prompt, mode, targetSlides, language, illustrations, file, t, triggerRipple, router]);
 
   const onFormSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -302,38 +267,15 @@ export function Composer() {
     }
   };
 
-  const launchDemo = async (demo: { key: DemoSlug; mode: Mode; language?: "en" | "bn" }) => {
-    if (launchingDemo || submitting) return;
-    playUiSound("pop", { fromUserGesture: true });
-    setErrorObj(null);
-    setLaunchingDemo(demo.key);
-    const demoLang = demo.language ?? language;
-    try {
-      const res = await startDemo(demo.key, demoLang);
-      setDemoModalOpen(false);
-      triggerRipple({ reason: "lesson_start" });
-      router.push(`/lesson/${res.lesson_id}`);
-    } catch {
-      // Seamless local fixture fallback so all 15 demos always work offline or unauthenticated.
-      setDemoModalOpen(false);
-      triggerRipple({ reason: "lesson_start" });
-      router.push(`/lesson/${demo.key}?lang=${demoLang}`);
-    } finally {
-      setLaunchingDemo(null);
-    }
-  };
-
-  const handleSelectLibraryDemo = (slug: DemoSlug, item: DemoCatalogItem) => {
-    const demoLang: "en" | "bn" = item.language === "bn" ? "bn" : language;
-    void launchDemo({ key: slug, mode: item.mode, language: demoLang });
-  };
-
   const mappedError: MappedApiError | null =
     errorObj !== null
-      ? mapApiError(errorObj, locale, { authErrorStatus })
-      : authErrorStatus !== null
-        ? mapAuthDiagnostic(authErrorStatus, locale)
-        : null;
+      ? mapApiError(errorObj, locale, { authErrorStatus, authErrorCode, authErrorMessage })
+      : null;
+
+  const authNotice: MappedApiError | null =
+    errorObj === null && authErrorStatus !== null && !authNoticeDismissed
+      ? mapAuthDiagnostic(authErrorStatus, locale, authErrorCode, authErrorMessage)
+      : null;
 
   const hasTypedOrAttached =
     prompt.trim().length > 0 || file !== null || (tab === "write" && strokeCount > 0);
@@ -794,7 +736,7 @@ export function Composer() {
         </div>
       </form>
 
-      {/* Clean localized error banner covering offline, 401/422, cold start, 429, and file errors */}
+      {/* Explicit submission error banner */}
       {mappedError && (
         <ErrorBanner
           error={mappedError}
@@ -802,7 +744,10 @@ export function Composer() {
             mappedError.showRetrySession
               ? () => {
                   void retrySession().then((ok) => {
-                    if (ok) setErrorObj(null);
+                    if (ok) {
+                      setErrorObj(null);
+                      setAuthNoticeDismissed(true);
+                    }
                   });
                 }
               : undefined
@@ -812,64 +757,41 @@ export function Composer() {
               ? () => void submitLesson()
               : undefined
           }
-          onTrySample={() => void launchDemo({ key: "fractions-adding", mode })}
+          onTrySample={() => router.push(buildDemoHref("fractions-adding"))}
         />
       )}
 
-      {/* 4 Compact Saved Demo cards directly below the centered composer */}
-      <section aria-label={t("new.demos.label")} className="space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-          <p className="text-[11px] font-bold uppercase tracking-widest text-ink-muted">
-            {t("new.demos.label")}
-          </p>
-          <button
-            type="button"
-            onClick={() => setDemoModalOpen(true)}
-            className="text-xs font-bold text-coral underline-offset-2 transition hover:underline"
-          >
-            {t("new.demos.exploreAll")}
-          </button>
+      {/* Calm, dismissible warm-paper notice when guest session isn't active — never blocks the 15 demos */}
+      {authNotice && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-2.5 rounded-xl border border-[#E8E2D8] bg-[#FAF7F2] px-4 py-2.5 text-xs text-[#646A78]"
+        >
+          <p className="min-w-0 flex-1">{authNotice.message}</p>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                void retrySession().then((ok) => {
+                  if (ok) setAuthNoticeDismissed(true);
+                });
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[#E8E2D8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#141722] transition-colors hover:bg-[#FAF7F2]"
+            >
+              <RefreshCw aria-hidden="true" className="size-3" />
+              <span>{t("error.authActionRetry")}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setAuthNoticeDismissed(true)}
+              aria-label={t("error.authDismiss")}
+              className="inline-flex size-6 items-center justify-center rounded-full text-[#646A78] transition-colors hover:bg-white hover:text-[#141722]"
+            >
+              <X aria-hidden="true" className="size-3.5" />
+            </button>
+          </div>
         </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
-          {DEMO_CARDS.map((card) => {
-            const busy = launchingDemo === card.key;
-            return (
-              <button
-                key={card.key}
-                type="button"
-                disabled={launchingDemo !== null || submitting}
-                onClick={() => void launchDemo(card)}
-                className="group flex flex-col justify-between gap-3 rounded-xl border-[1.5px] border-ink/20 bg-card p-3.5 text-left transition-transform duration-150 hover:-translate-y-0.5 hover:border-ink disabled:opacity-60"
-              >
-                <span className="font-hand text-lg font-bold leading-snug text-[#1E3A7A]">
-                  {t(card.promptKey)}
-                </span>
-                <span className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center rounded-full border border-ink/15 bg-paper px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
-                    {t(card.tagKey)}
-                  </span>
-                  {busy ? (
-                    <Loader2 aria-hidden="true" className="size-3.5 animate-spin text-coral" />
-                  ) : (
-                    <ArrowRight
-                      aria-hidden="true"
-                      className="size-3.5 text-ink-muted transition-transform group-hover:translate-x-0.5 group-hover:text-ink"
-                    />
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      <DemoLibraryModal
-        open={demoModalOpen}
-        onClose={() => setDemoModalOpen(false)}
-        launchingSlug={launchingDemo}
-        onSelect={handleSelectLibraryDemo}
-      />
+      )}
     </div>
   );
 }

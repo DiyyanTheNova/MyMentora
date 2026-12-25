@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Composer } from "@/components/composer/Composer";
+import { DemoShowcase } from "@/components/composer/DemoShowcase";
 import { ApiProvidersButton } from "@/components/settings/ApiProvidersButton";
 import { TutorAvatar, TutorPickerModal } from "@/components/tutor/TutorPickerModal";
 import { LocaleSwitcher } from "@/components/ui/LocaleSwitcher";
@@ -157,9 +158,9 @@ export function WorkspaceHome() {
           </div>
         </header>
 
-        <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col justify-center gap-6 px-4 pb-10 pt-2 sm:px-6">
+        <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center gap-6 px-4 pb-12 pt-2 sm:px-6">
           {/* Tutor Avatar + Speech Prompt */}
-          <div className="flex flex-col items-center justify-center gap-3 text-center sm:flex-row">
+          <div className="mx-auto flex w-full max-w-3xl flex-col items-center justify-center gap-3 text-center sm:flex-row">
             <button
               type="button"
               onClick={() => setTutorModalOpen(true)}
@@ -181,8 +182,10 @@ export function WorkspaceHome() {
 
           <Composer />
 
+          <DemoShowcase />
+
           {recent.length > 0 && (
-            <section aria-label={t("ws.recentBoards")} className="space-y-3 pt-2">
+            <section aria-label={t("ws.recentBoards")} className="mx-auto w-full max-w-5xl space-y-3 pt-2">
               <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
                 <span>{t("ws.recentBoards")}</span>
                 <Link href="/notebooks" className="inline-flex items-center gap-0.5 hover:text-ink">

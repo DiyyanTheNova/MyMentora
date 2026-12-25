@@ -5,7 +5,7 @@ import type { ZodTypeProvider } from "fastify-type-provider-zod";
 import { z } from "zod";
 import {
   ApiErrorSchema,
-  CreateLessonResponseSchema,
+  DemoLessonResponseSchema,
   DemoSlugSchema,
   LanguageSchema,
   ModeSchema,
@@ -13,7 +13,6 @@ import {
 } from "@tutor/shared";
 import type { Env } from "../config/env";
 import { getDemoLessonBundle, getGoldenLessonProtocol } from "../fixtures";
-import { AppError } from "../lib/errors";
 import { replayGoldenFixture } from "../services/lessons/fixture-replay";
 
 const DemoParamsSchema = z.object({
@@ -27,6 +26,8 @@ const DemoQuerySchema = z.object({
 /**
  * POST /v1/demo/:slug (§2.7 & §2.9)
  * Creates a ready golden or 15-demo fixture lesson with zero AI calls and zero AI quota cost (D20).
+ * When called without a Supabase session, returns a stateless fixture reference (zero DB writes)
+ * so guests can still launch all 15 demos immediately.
  */
 export const demoRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env }) => {
   const r = app.withTypeProvider<ZodTypeProvider>();
@@ -38,7 +39,7 @@ export const demoRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
         params: DemoParamsSchema,
         querystring: DemoQuerySchema,
         response: {
-          201: CreateLessonResponseSchema,
+          201: DemoLessonResponseSchema,
           400: ApiErrorSchema,
           401: ApiErrorSchema,
         },
@@ -46,11 +47,21 @@ export const demoRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env })
     },
     async (request, reply) => {
       const owner = request.owner;
-      if (!owner) throw new AppError("unauthorized");
-
-      const lessonId = randomUUID();
       const rawSlug = request.params.slug;
       const demoSlug = resolveDemoSlug(rawSlug);
+
+      // Stateless public demo response when no guest session is available.
+      if (!owner) {
+        const publicId = demoSlug ?? rawSlug;
+        return reply.code(201).send({
+          lesson_id: publicId,
+          status: "ready" as const,
+          stream_path: `/v1/lessons/${publicId}/stream`,
+          source: { kind: "prompt" as const },
+        });
+      }
+
+      const lessonId = randomUUID();
       const demoBundle = demoSlug ? getDemoLessonBundle({ slug: demoSlug, lessonId }) : null;
       const mode = demoBundle ? demoBundle.protocol.mode : (rawSlug as z.infer<typeof ModeSchema>);
       const language = demoBundle ? demoBundle.protocol.language : request.query.language;

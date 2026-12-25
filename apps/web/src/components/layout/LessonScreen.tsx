@@ -58,7 +58,7 @@ export function LessonScreen() {
                 : undefined
             }
             onRetry={stream.canRetry ? stream.retry : undefined}
-            onTrySample={() => router.push("/lesson/topic_explainer")}
+            onTrySample={() => router.push("/demo/fractions-adding")}
             className="text-left"
           />
           <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">

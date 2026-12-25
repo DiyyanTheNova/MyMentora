@@ -34,6 +34,8 @@ export interface MappedApiError {
 export interface MapApiErrorOptions {
   online?: boolean | undefined;
   authErrorStatus?: number | null | undefined;
+  authErrorCode?: string | null | undefined;
+  authErrorMessage?: string | null | undefined;
 }
 
 function interpolate(template: string, vars?: Record<string, string | number>): string {
@@ -51,14 +53,33 @@ function dictText(locale: UiLocale, key: string, vars?: Record<string, string | 
   return interpolate(raw, vars);
 }
 
-export function mapAuthDiagnostic(status: number | null | undefined, locale: UiLocale): MappedApiError {
-  const messageKey: StringKey = status === 422 ? "error.authConfig422" : "error.authConfig401";
+export function mapAuthDiagnostic(
+  status: number | null | undefined,
+  locale: UiLocale,
+  code?: string | null | undefined,
+  message?: string | null | undefined,
+): MappedApiError {
+  const normCode = (code ?? "").toLowerCase();
+  const normMsg = (message ?? "").toLowerCase();
+  let messageKey: StringKey = status === 422 ? "error.authConfig422" : "error.authConfig401";
+  if (normCode === "anonymous_provider_disabled" || normMsg.includes("anonymous sign-ins are disabled")) {
+    messageKey = "error.authAnonymousDisabled";
+  } else if (normCode === "captcha_failed" || normMsg.includes("captcha")) {
+    messageKey = "error.authCaptchaFailed";
+  } else if (
+    normCode === "unauthorized_unregistered_api_key" ||
+    normMsg.includes("unregistered api key") ||
+    normMsg.includes("invalid api key")
+  ) {
+    messageKey = "error.authInvalidKey";
+  }
   return {
     kind: "auth",
     messageKey,
     message: dictText(locale, messageKey),
     retryable: true,
     showRetrySession: true,
+    showSampleLesson: true,
   };
 }
 
@@ -95,7 +116,7 @@ export function mapApiError(
 
   // 2. Explicit auth diagnostic state (e.g. anonymous sign-in 401 / 422).
   if (opts.authErrorStatus === 401 || opts.authErrorStatus === 422) {
-    return mapAuthDiagnostic(opts.authErrorStatus, locale);
+    return mapAuthDiagnostic(opts.authErrorStatus, locale, opts.authErrorCode, opts.authErrorMessage);
   }
 
   // 3. HTTP 401 / unauthorized.

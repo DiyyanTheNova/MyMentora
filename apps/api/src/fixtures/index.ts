@@ -8,6 +8,7 @@ import {
   PublicLessonProtocolSchema,
   SCHEMA_VERSION,
   TeacherNotesSchema,
+  UuidSchema,
   type DemoSlug,
   type Language,
   type Mode,
@@ -38,10 +39,11 @@ export function getGoldenLessonProtocol(args: {
   language: Language;
 }): PublicLessonProtocol {
   const base = goldenFor(args.mode);
+  const resolvedLessonId = UuidSchema.safeParse(args.lessonId).success ? args.lessonId : base.lesson_id;
   return PublicLessonProtocolSchema.parse({
     ...base,
     schema_version: SCHEMA_VERSION,
-    lesson_id: args.lessonId,
+    lesson_id: resolvedLessonId,
     mode: args.mode,
     language: args.language,
   });
@@ -63,10 +65,14 @@ export function getDemoLessonBundle(args: {
   lessonId?: string;
 }): { protocol: PublicLessonProtocol; notes: TeacherNotes } {
   const entry = getDemoLesson(args.slug);
+  const resolvedLessonId =
+    args.lessonId && UuidSchema.safeParse(args.lessonId).success
+      ? args.lessonId
+      : entry.protocol.lesson_id;
   const protocol = PublicLessonProtocolSchema.parse({
     ...entry.protocol,
     schema_version: SCHEMA_VERSION,
-    lesson_id: args.lessonId ?? entry.protocol.lesson_id,
+    lesson_id: resolvedLessonId,
   });
   const notes = TeacherNotesSchema.parse({
     core_objective: entry.summary.slice(0, 300),

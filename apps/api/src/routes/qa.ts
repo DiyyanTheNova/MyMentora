@@ -112,7 +112,6 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
     },
     async (request, reply) => {
       const owner = request.owner;
-      if (!owner) return sendError(reply, request, "unauthorized");
 
       /* ───── 1. parse + validate (JSON errors only: nothing is hijacked yet) ───── */
       const input = await readQaInput(request);
@@ -124,21 +123,31 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
       }
 
       const parsed = QaRequestMetaSchema.safeParse(input.metaRaw);
-      if (!parsed.success) return sendError(reply, request, "validation_failed");
+      if (!parsed.success) {
+        if (!owner) return sendError(reply, request, "unauthorized");
+        return sendError(reply, request, "validation_failed");
+      }
       const meta = parsed.data;
       if (meta.kind === "circle" && input.snapshot === null) return sendError(reply, request, "image_invalid");
       if (meta.kind !== "circle" && input.snapshot !== null) return sendError(reply, request, "validation_failed");
 
-      /* ───── 2. ownership (RLS client → 404, never 403; Sample Lessons resolve from server fixtures) ───── */
-      const { admin, user: makeUser } = resolveClients(app);
-      const user = makeUser(owner.jwt);
-
+      /* ───── 2. ownership (RLS client → 404, never 403; built-in public demos work without auth) ───── */
+      const isUuidLesson = UuidSchema.safeParse(meta.lesson_id).success;
       const sampleMode = resolveSampleMode(meta.lesson_id);
+      const isPublicDemo = !isUuidLesson && sampleMode !== null;
+
+      // User-owned Postgres lessons ALWAYS require a valid Supabase session.
+      if (!owner && !isPublicDemo) return sendError(reply, request, "unauthorized");
+      const ownerKey = owner?.id ?? `anon:${request.ip}`;
+
+      const { admin, user: makeUser } = resolveClients(app);
+      const user = owner ? makeUser(owner.jwt) : null;
+
       let lesson: LessonRow | null = null;
       let samplePriv: PrivateLessonData | null = null;
       let isSample = false;
 
-      if (UuidSchema.safeParse(meta.lesson_id).success) {
+      if (isUuidLesson && owner && user) {
         lesson = await loadOwnedLesson(user, meta.lesson_id);
         if (!lesson && app.lessonStore) {
           const fallbackRow = await app.lessonStore.getLessonForOwner(meta.lesson_id, owner.id, owner.jwt);
@@ -160,7 +169,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
               });
               samplePriv = {
                 notes: bundle.notes,
-                socraticState: getSampleSocraticState(owner.id, fallbackRow.mode),
+                socraticState: getSampleSocraticState(ownerKey, fallbackRow.mode),
               };
             }
           }
@@ -187,7 +196,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
         };
         samplePriv = {
           notes: bundle.notes,
-          socraticState: getSampleSocraticState(owner.id, bundle.protocol.mode),
+          socraticState: getSampleSocraticState(ownerKey, bundle.protocol.mode),
         };
       }
 
@@ -199,10 +208,10 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
       const pointerStep = slide?.steps[meta.pointer.step_index];
       if (!slide || !pointerStep) return sendError(reply, request, "validation_failed");
 
-      const store = new QaStore(admin, user);
+      const store = user ? new QaStore(admin, user) : null;
 
       /* ───── 3. idempotency (S-28) ───── */
-      if (!isSample) {
+      if (!isSample && store && owner) {
         const existing = await store.findExisting(owner.id, meta.request_id);
         if (existing) {
           if (existing.answerMeta !== null) {
@@ -235,7 +244,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
       }
 
       /* ───── 5. private lesson data + server-authoritative hint ladder (§4.6) ───── */
-      const priv = samplePriv ?? (await store.loadPrivate(lesson.id, owner.id));
+      const priv = samplePriv ?? (store && owner ? await store.loadPrivate(lesson.id, owner.id) : { notes: null, socraticState: {} });
       const socratic = lesson.mode === "socratic_helper";
       const stateKey = `${meta.pointer.slide_index}:${meta.pointer.step_index}`;
       const prior = priv.socraticState[stateKey] ?? { hint_level: 0, resolved: false };
@@ -250,7 +259,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
           : Math.min(prior.hint_level + 1, LIMITS.MAX_HINT_LEVEL);
 
       /* ───── 6. claim the request_id, then charge the quota ───── */
-      if (!isSample) {
+      if (!isSample && store && owner) {
         const inserted = await store.insertPending({
           lesson_id: lesson.id,
           owner_id: owner.id,
@@ -267,14 +276,16 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
         if (inserted === "duplicate") return sendError(reply, request, "conflict");
       }
 
-      const charge = await chargeUsage(admin, owner, "qa", 1, request.log);
-      if (charge === "exceeded") {
-        if (!isSample) await store.remove(owner.id, meta.request_id);
-        return sendError(reply, request, "quota_exceeded");
-      }
-      if (charge === "unavailable" && !allowDevFallback) {
-        if (!isSample) await store.remove(owner.id, meta.request_id);
-        return sendError(reply, request, "capacity");
+      if (owner) {
+        const charge = await chargeUsage(admin, owner, "qa", 1, request.log);
+        if (charge === "exceeded") {
+          if (!isSample && store) await store.remove(owner.id, meta.request_id);
+          return sendError(reply, request, "quota_exceeded");
+        }
+        if (charge === "unavailable" && !allowDevFallback) {
+          if (!isSample && store) await store.remove(owner.id, meta.request_id);
+          return sendError(reply, request, "capacity");
+        }
       }
 
       /* ───── 7. from here on: SSE (errors become `error` events) ───── */
@@ -311,10 +322,10 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
           meta.question_text ??
           (findings && findings.transcribed_text.length > 0 ? findings.transcribed_text : "Please explain the part I circled.");
 
-        // RAG ladder through the user client (S-21); prompt-only lessons have no source.
+        // RAG ladder through the user client (S-21); prompt-only / public demo lessons have no source.
         const pageHint = slide.source_pages.length > 0 ? slide.source_pages : (priv.notes?.source_pages_used ?? []);
         const retrieval: { mode: RetrievalMode; chunks: { page: number; content: string }[] } =
-          lesson.sourceKind === "pdf"
+          lesson.sourceKind === "pdf" && user
             ? await retrieveForQa({
                 router: app.aiRouter,
                 user,
@@ -385,8 +396,8 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
               steps.push(ev.step);
               // Persist BEFORE emitting so /v1/tts can already resolve this qa step.
               if (isSample) {
-                saveSampleQaSteps(owner.id, meta.request_id, [...steps]);
-              } else {
+                saveSampleQaSteps(ownerKey, meta.request_id, [...steps]);
+              } else if (store && owner) {
                 await store.saveSteps(owner.id, meta.request_id, steps);
               }
               sse.send({ event: "qa.step", data: { request_id: meta.request_id, n: ev.n, step: ev.step } });
@@ -421,8 +432,8 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
               wait_for_student: false,
             };
             steps.push(fallbackStep);
-            if (isSample) saveSampleQaSteps(owner.id, meta.request_id, steps);
-            else await store.saveSteps(owner.id, meta.request_id, steps).catch(() => undefined);
+            if (isSample) saveSampleQaSteps(ownerKey, meta.request_id, steps);
+            else if (store && owner) await store.saveSteps(owner.id, meta.request_id, steps).catch(() => undefined);
             sse.send({ event: "qa.step", data: { request_id: meta.request_id, n: 0, step: fallbackStep } });
             done = {
               meta: { expects_reply: false, resolved: false },
@@ -457,14 +468,14 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
         });
 
         if (isSample && sampleMode) {
-          saveSampleQaSteps(owner.id, meta.request_id, steps);
+          saveSampleQaSteps(ownerKey, meta.request_id, steps);
           if (socratic) {
-            saveSampleSocraticState(owner.id, sampleMode, {
+            saveSampleSocraticState(ownerKey, sampleMode, {
               ...priv.socraticState,
               [stateKey]: { hint_level: hintLevel, resolved },
             });
           }
-        } else {
+        } else if (store && owner) {
           await store.finalize(owner.id, meta.request_id, {
             answer_steps: steps,
             answer_meta: answerMeta,
@@ -512,7 +523,7 @@ export const qaRoutes: FastifyPluginAsync<QaRoutesOptions> = async (app, { env }
           sse.send({ event: "error", data: sseErrorData(code) });
         }
       } finally {
-        if (!completed && !isSample) await store.remove(owner.id, meta.request_id).catch(() => undefined);
+        if (!completed && !isSample && store && owner) await store.remove(owner.id, meta.request_id).catch(() => undefined);
         sse.close();
       }
       return reply;

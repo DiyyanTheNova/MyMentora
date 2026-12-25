@@ -1,6 +1,6 @@
 // ---- Path: apps/web/src/app/(app)/lesson/[lessonId]/page.tsx ----
-import { ModeSchema, UuidSchema } from "@tutor/shared";
 import { notFound } from "next/navigation";
+import { resolveLessonPageId } from "@/lib/routes/lesson-route";
 import { LessonClient } from "./LessonClient";
 
 export default async function LessonPage({
@@ -11,11 +11,10 @@ export default async function LessonPage({
   searchParams?: Promise<{ lang?: string; sample?: string }>;
 }) {
   const { lessonId } = await params;
-  const isUuid = UuidSchema.safeParse(lessonId).success;
-  const isDemoMode = ModeSchema.safeParse(lessonId).success;
-  if (!isUuid && !isDemoMode) notFound();
+  const resolved = resolveLessonPageId(lessonId);
+  if (!resolved) notFound();
 
   const qs = searchParams ? await searchParams : {};
   const demoLang = qs.lang === "bn" ? "bn" : qs.lang === "en" ? "en" : undefined;
-  return <LessonClient lessonId={lessonId} demoLang={demoLang} demoSample={qs.sample} />;
+  return <LessonClient lessonId={resolved.id} demoLang={demoLang} demoSample={qs.sample} />;
 }

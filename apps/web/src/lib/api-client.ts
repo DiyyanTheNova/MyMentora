@@ -3,6 +3,7 @@ import {
   ApiErrorSchema,
   CapabilitiesResponseSchema,
   CreateLessonResponseSchema,
+  DemoLessonResponseSchema,
   ExtendLessonResponseSchema,
   LessonDetailResponseSchema,
   ProviderTestResponseSchema,
@@ -11,6 +12,7 @@ import {
   type CapabilitiesResponse,
   type CreateLessonFields,
   type CreateLessonResponse,
+  type DemoLessonResponse,
   type DemoSlug,
   type ErrorCode,
   type ExtendLessonRequest,
@@ -73,20 +75,26 @@ function isBrowserOffline(): boolean {
 }
 
 /** Direct browser → API call with a Bearer token (D13). Never proxied through Vercel/Netlify functions. */
-export async function authedFetch(path: string, init: RequestInit = {}): Promise<Response> {
+export async function authedFetch(
+  path: string,
+  init: RequestInit = {},
+  opts: { optionalAuth?: boolean } = {},
+): Promise<Response> {
   if (isBrowserOffline()) {
     throw new ApiClientError("network", "error.offline", true, undefined);
   }
 
   let token = await getAccessToken();
-  if (token === null) {
+  if (token === null && !opts.optionalAuth) {
     // Do not send unauthenticated /v1/* requests that trigger avoidable 401 console spam.
     throw new ApiClientError("unauthorized", "error.unauthorized", false, 401);
   }
 
-  const doFetch = async (bearer: string): Promise<Response> => {
+  const doFetch = async (bearer: string | null): Promise<Response> => {
     const headers = new Headers(init.headers);
-    headers.set("Authorization", `Bearer ${bearer}`);
+    if (bearer) {
+      headers.set("Authorization", `Bearer ${bearer}`);
+    }
     try {
       return await fetch(`${env.NEXT_PUBLIC_API_URL}${path}`, { ...init, headers, credentials: "omit" });
     } catch (e) {
@@ -380,12 +388,13 @@ export async function startDemo(
   slug: "topic_explainer" | "socratic_helper" | "exam_prep" | DemoSlug,
   language: "en" | "bn" = "en",
   signal?: AbortSignal,
-): Promise<CreateLessonResponse> {
+): Promise<DemoLessonResponse> {
   const res = await authedFetch(
     `/v1/demo/${slug}?language=${encodeURIComponent(language)}`,
     { method: "POST", ...withSignal(signal) },
+    { optionalAuth: true },
   );
-  return CreateLessonResponseSchema.parse(await res.json());
+  return DemoLessonResponseSchema.parse(await res.json());
 }
 
 export async function getCapabilities(signal?: AbortSignal): Promise<CapabilitiesResponse> {

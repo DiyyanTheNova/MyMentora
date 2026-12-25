@@ -1,6 +1,6 @@
 // ---- Path: apps/web/src/lib/sse-client.ts ----
 // D13: SSE over fetch + ReadableStream (not EventSource) so Authorization + POST bodies work.
-import { SseEventSchema, type SseEvent } from "@tutor/shared";
+import { resolveSampleMode, SseEventSchema, UuidSchema, type SseEvent } from "@tutor/shared";
 import { ApiClientError, authedFetch, buildQaRequest } from "./api-client";
 import { getActiveByokBodyFields } from "./byok-store";
 import { createFrameParser } from "./sse-frames";
@@ -13,6 +13,7 @@ export type StreamRequest = {
   body?: BodyInit;
   headers?: Record<string, string>;
   lastEventId?: string;
+  optionalAuth?: boolean;
 };
 
 /** Reads one SSE response to completion; every frame is Zod-gated against SseEventSchema. */
@@ -24,12 +25,16 @@ export async function readSse(
   const headers: Record<string, string> = { Accept: "text/event-stream", ...req.headers };
   if (req.lastEventId !== undefined) headers["Last-Event-ID"] = req.lastEventId;
 
-  const res = await authedFetch(req.path, {
-    method: req.method ?? "GET",
-    headers,
-    signal,
-    ...(req.body !== undefined ? { body: req.body } : {}),
-  });
+  const res = await authedFetch(
+    req.path,
+    {
+      method: req.method ?? "GET",
+      headers,
+      signal,
+      ...(req.body !== undefined ? { body: req.body } : {}),
+    },
+    req.optionalAuth ? { optionalAuth: true } : undefined,
+  );
   if (!res.body) throw new ApiClientError("unknown", "error.generic", true, res.status);
 
   const reader = res.body.getReader();
@@ -133,5 +138,18 @@ export function streamQa(
     }
   }
 
-  return readSse({ path: "/v1/qa", method: "POST", body: finalBody, headers }, (e) => onEvent(e), signal);
+  const lessonId =
+    typeof rawMeta === "object" && rawMeta !== null && typeof (rawMeta as { lesson_id?: unknown }).lesson_id === "string"
+      ? (rawMeta as { lesson_id: string }).lesson_id
+      : "";
+  const isPublicDemo =
+    lessonId.length > 0 &&
+    !UuidSchema.safeParse(lessonId).success &&
+    resolveSampleMode(lessonId) !== null;
+
+  return readSse(
+    { path: "/v1/qa", method: "POST", body: finalBody, headers, optionalAuth: isPublicDemo },
+    (e) => onEvent(e),
+    signal,
+  );
 }

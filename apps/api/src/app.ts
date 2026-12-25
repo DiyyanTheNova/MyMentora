@@ -117,15 +117,16 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   });
 
   await app.register(healthRoutes);
+  // Public-capable demo endpoints: enforce strict owner auth for all UUID/user-owned data inside each route.
+  await app.register(demoRoutes, { env });
+  await app.register(qaRoutes, { env });
   await app.register(async (v1) => {
-    v1.addHook("onRequest", v1.requireOwner); // no unauthenticated /v1/* (S-20)
+    v1.addHook("onRequest", v1.requireOwner); // no unauthenticated user-owned /v1/* (S-20)
     await v1.register(lessonsRoutes, { env });
     await v1.register(lessonPagesRoutes);
-    await v1.register(demoRoutes, { env });
     await v1.register(sttRoutes, deps.sttFetch ? { env, fetchImpl: deps.sttFetch } : { env });
     await v1.register(ttsRoutes, { tts: ttsService, env });
     await v1.register(providersRoutes, deps.providerTestFetch ? { fetchImpl: deps.providerTestFetch } : {});
-    await v1.register(qaRoutes, { env });
     await v1.register(
       liveVoiceRoutes({
         enabled: env.ENABLE_GEMINI_LIVE,

@@ -11,6 +11,7 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [authErrorStatus, setAuthErrorStatus] = useState<number | null>(null);
+  const [authErrorCode, setAuthErrorCode] = useState<string | null>(null);
   const [authErrorMessage, setAuthErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -23,10 +24,12 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
         setUser(result.session?.user ?? null);
         if (!result.session && result.errorMessage) {
           setAuthErrorStatus(result.errorStatus);
+          setAuthErrorCode(result.errorCode);
           setAuthErrorMessage(result.errorMessage);
           setError(result.errorMessage);
         } else {
           setAuthErrorStatus(null);
+          setAuthErrorCode(null);
           setAuthErrorMessage(null);
         }
         setLoading(false);
@@ -44,6 +47,7 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
       setUser(session?.user ?? null);
       if (session?.user) {
         setAuthErrorStatus(null);
+        setAuthErrorCode(null);
         setAuthErrorMessage(null);
         setError(null);
       }
@@ -60,11 +64,13 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
     setLoading(true);
     setError(null);
     setAuthErrorStatus(null);
+    setAuthErrorCode(null);
     setAuthErrorMessage(null);
     const result = await refreshOrRenewSession();
     setUser(result.session?.user ?? null);
     if (!result.session) {
       setAuthErrorStatus(result.errorStatus ?? 401);
+      setAuthErrorCode(result.errorCode);
       setAuthErrorMessage(result.errorMessage ?? "Authentication failed.");
       setError(result.errorMessage ?? "Authentication failed.");
       setLoading(false);
@@ -144,13 +150,17 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
   const continueAsGuest = useCallback(async (): Promise<boolean> => {
     setError(null);
     setAuthErrorStatus(null);
+    setAuthErrorCode(null);
     setAuthErrorMessage(null);
     const supabase = getSupabase();
     const { data, error: err } = await supabase.auth.signInAnonymously();
     if (err) {
       const status = typeof err.status === "number" ? err.status : null;
+      const code = typeof (err as { code?: unknown }).code === "string" ? (err as { code: string }).code : null;
+      console.warn("[auth] continueAsGuest failed", { status, code, message: err.message });
       setError(err.message);
       setAuthErrorStatus(status);
+      setAuthErrorCode(code);
       setAuthErrorMessage(err.message);
       return false;
     }
@@ -198,11 +208,13 @@ export function useAuthSession(opts: { autoGuest?: boolean } = {}) {
     loading,
     error,
     authErrorStatus,
+    authErrorCode,
     authErrorMessage,
     retrySession,
     clearError: () => {
       setError(null);
       setAuthErrorStatus(null);
+      setAuthErrorCode(null);
       setAuthErrorMessage(null);
     },
     signInWithEmail,

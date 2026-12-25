@@ -79,6 +79,20 @@ export const CreateLessonResponseSchema = z.object({
 });
 export type CreateLessonResponse = z.infer<typeof CreateLessonResponseSchema>;
 
+export const DemoLessonResponseSchema = z.object({
+  lesson_id: z.string().min(1),
+  status: LessonStatusSchema,
+  stream_path: z.string().startsWith("/v1/lessons/"),
+  source: z.object({
+    kind: z.enum(["pdf", "prompt"]),
+    file_kind: StudyFileKindSchema.optional(),
+    page_count: z.number().int().optional(),
+    scanned_pages_estimate: z.number().int().optional(),
+    bytes: z.number().int().optional(),
+  }),
+});
+export type DemoLessonResponse = z.infer<typeof DemoLessonResponseSchema>;
+
 export const QaHistoryItemSchema = z.object({
   id: UuidSchema,
   request_id: UuidSchema,
